@@ -1,14 +1,13 @@
 /* =====================================================
    MEKA RTG & STS
-   FRONTEND V1.1
-   Navigation par écrans
+   FRONTEND V1.2
    Cloudflare Pages + Worker + D1
    ===================================================== */
 
 "use strict";
 
 /* =====================================================
-   CONFIGURATION API
+   CONFIGURATION
    ===================================================== */
 
 const API_BASE =
@@ -19,6 +18,7 @@ const contentArea =
 
 const breadcrumb =
     document.getElementById("breadcrumb");
+
 
 /* =====================================================
    UTILITAIRES
@@ -128,13 +128,8 @@ function createPanel(title, content) {
 
     return `
         <section class="panel">
-
-            <h2>
-                ${escapeHTML(title)}
-            </h2>
-
+            <h2>${escapeHTML(title)}</h2>
             ${content}
-
         </section>
     `;
 
@@ -151,17 +146,13 @@ function createGroup(
             class="detail-group"
             ${opened ? "open" : ""}
         >
-
             <summary>
                 ${escapeHTML(title)}
             </summary>
 
             <div class="group-body">
-
                 ${content || emptyMessage()}
-
             </div>
-
         </details>
     `;
 
@@ -178,7 +169,6 @@ function createLink(
             href="${escapeHTML(href)}"
             class="tile"
         >
-
             <strong>
                 ${escapeHTML(title)}
             </strong>
@@ -188,15 +178,10 @@ function createLink(
                     ? `<small>${escapeHTML(subtitle)}</small>`
                     : ""
             }
-
         </a>
     `;
 
 }
-
-/* =====================================================
-   FIL D'ARIANE
-   ===================================================== */
 
 function updateBreadcrumb(items) {
 
@@ -225,6 +210,7 @@ function updateBreadcrumb(items) {
     );
 
 }
+
 
 /* =====================================================
    ACCUEIL
@@ -256,26 +242,16 @@ function showHome() {
                 href="#/category/RTG"
                 class="hero-card rtg"
             >
-
                 <strong>RTG</strong>
-
-                <span>
-                    Rubber Tyred Gantry
-                </span>
-
+                <span>Rubber Tyred Gantry</span>
             </a>
 
             <a
                 href="#/category/STS"
                 class="hero-card sts"
             >
-
                 <strong>STS</strong>
-
-                <span>
-                    Ship To Shore
-                </span>
-
+                <span>Ship To Shore</span>
             </a>
 
         </section>
@@ -283,15 +259,14 @@ function showHome() {
 
 }
 
+
 /* =====================================================
    CATÉGORIES RTG / STS
    ===================================================== */
 
 async function loadCategory(category) {
 
-    const engines = await apiGet(
-        "/engines"
-    );
+    const engines = await apiGet("/engines");
 
     const filtered = engines.filter(
         engine => engine.category === category
@@ -315,18 +290,13 @@ async function loadCategory(category) {
         `Types d'engins ${category}`,
 
         filtered.length
-
-            ? `
-                <div class="grid">
-                    ${cards}
-                </div>
-            `
-
+            ? `<div class="grid">${cards}</div>`
             : emptyMessage()
 
     );
 
 }
+
 
 /* =====================================================
    TYPE D'ENGIN
@@ -334,15 +304,9 @@ async function loadCategory(category) {
 
 async function loadEngine(engineId) {
 
-    const [
-        engines,
-        functions
-    ] = await Promise.all([
-
+    const [engines, functions] = await Promise.all([
         apiGet("/engines"),
-
         apiGet("/functions")
-
     ]);
 
     const engine = engines.find(
@@ -359,15 +323,7 @@ async function loadEngine(engineId) {
 
     const engineFunctions = functions.filter(
         item =>
-
             Number(item.engine_type_id) === engineId
-
-            ||
-
-            (
-                item.engine_type_id == null &&
-                item.engine_name === engine.name
-            )
     );
 
     const primary = engineFunctions.filter(
@@ -379,16 +335,12 @@ async function loadEngine(engineId) {
     );
 
     updateBreadcrumb([
-
         ["Accueil", "#/"],
-
         [
             engine.category,
             `#/category/${engine.category}`
         ],
-
         [engine.name]
-
     ]);
 
     function renderFunctions(items) {
@@ -403,11 +355,8 @@ async function loadEngine(engineId) {
             <div class="grid">
 
                 ${items.map(item => createLink(
-
                     `#/function/${item.id}/engine/${engineId}`,
-
                     item.name
-
                 )).join("")}
 
             </div>
@@ -417,14 +366,10 @@ async function loadEngine(engineId) {
 
     contentArea.innerHTML = `
 
-        <h1>
-            ${escapeHTML(engine.name)}
-        </h1>
+        <h1>${escapeHTML(engine.name)}</h1>
 
         ${createPanel(
-
             "Informations générales",
-
             `
                 <p>
                     ${escapeHTML(
@@ -434,44 +379,31 @@ async function loadEngine(engineId) {
                 </p>
 
                 <p class="muted">
-
                     Constructeur :
-
                     ${escapeHTML(
                         engine.manufacturer ||
                         "Non renseigné"
                     )}
-
                 </p>
             `
         )}
 
         ${createPanel(
-
             "Fonctions principales",
-
             renderFunctions(primary)
-
         )}
 
         ${createPanel(
-
             "Fonctions support",
-
             renderFunctions(support)
-
         )}
 
         ${createPanel(
-
             "Documents et formations",
-
             `
                 <p class="muted">
                     Les documents seront filtrés
-                    par type d'engin lorsque
-                    les APIs documentaires
-                    seront disponibles.
+                    par type d'engin.
                 </p>
             `
         )}
@@ -479,8 +411,9 @@ async function loadEngine(engineId) {
 
 }
 
+
 /* =====================================================
-   GESTION DES PHOTOS
+   PHOTOS
    ===================================================== */
 
 function getPhotoPath(path) {
@@ -489,32 +422,19 @@ function getPhotoPath(path) {
         typeof path !== "string" ||
         !path.trim()
     ) {
-
         return null;
-
     }
 
-    // Refuser les URL externes et protocoles.
     if (
         /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(path)
     ) {
-
         return null;
-
     }
 
-    const cleanPath = path.replace(
-        /^\/+/,
-        ""
-    );
+    const cleanPath = path.replace(/^\/+/, "");
 
-    // Empêcher la navigation vers un dossier parent.
-    if (
-        cleanPath.split("/").includes("..")
-    ) {
-
+    if (cleanPath.split("/").includes("..")) {
         return null;
-
     }
 
     return "/" + cleanPath
@@ -527,114 +447,45 @@ function getPhotoPath(path) {
 function renderPhotos(photos) {
 
     if (!photos || !photos.length) {
-
         return "";
-
-    }
-
-    const html = photos.map(photo => {
-
-        const src = getPhotoPath(
-            photo.file_path
-        );
-
-        if (!src) {
-
-            return "";
-
-        }
-
-        const title =
-
-            photo.photo_type === "NAMEPLATE"
-
-                ? "Plaque signalétique"
-
-                : photo.title ||
-                  "Photo complémentaire";
-
-        return `
-
-            <button
-                type="button"
-                class="photo-button"
-
-                data-photo="${escapeHTML(src)}"
-
-                data-caption="${escapeHTML(title)}"
-            >
-
-                <img
-                    src="${escapeHTML(src)}"
-
-                    alt="${escapeHTML(title)}"
-
-                    loading="lazy"
-                >
-
-                <span>
-                    ${escapeHTML(title)}
-                </span>
-
-            </button>
-        `;
-
-    }).join("");
-
-    return html
-
-        ? `
-            <div class="photos">
-                ${html}
-            </div>
-        `
-
-        : "";
-
-}
-
-/* =====================================================
-   OUTILLAGE
-   ===================================================== */
-
-function renderTools(tools) {
-
-    if (!tools || !tools.length) {
-
-        return "";
-
     }
 
     return `
+        <div class="photos">
 
-        <div class="tool-list">
+            ${photos.map(photo => {
 
-            <h4>
-                Outils de démontage et de réglage
-            </h4>
+                const src = getPhotoPath(
+                    photo.file_path
+                );
 
-            ${tools.map(tool => {
+                if (!src) {
+                    return "";
+                }
 
-                const type =
-
-                    tool.tool_type === "DISASSEMBLY"
-
-                        ? "Démontage"
-
-                        : "Réglage";
+                const title =
+                    photo.photo_type === "NAMEPLATE"
+                        ? "Plaque signalétique"
+                        : photo.title ||
+                          "Photo complémentaire";
 
                 return `
+                    <button
+                        type="button"
+                        class="photo-button"
+                        data-photo="${escapeHTML(src)}"
+                        data-caption="${escapeHTML(title)}"
+                    >
+                        <img
+                            src="${escapeHTML(src)}"
+                            alt="${escapeHTML(title)}"
+                            loading="lazy"
+                        >
 
-                    <span class="pill">
-
-                        ${escapeHTML(type)}
-
-                        :
-
-                        ${escapeHTML(tool.name)}
-
-                    </span>
-
+                        <span>
+                            ${escapeHTML(title)}
+                        </span>
+                    </button>
                 `;
 
             }).join("")}
@@ -643,6 +494,58 @@ function renderTools(tools) {
     `;
 
 }
+
+
+/* =====================================================
+   OUTILLAGE
+   ===================================================== */
+
+function renderToolPills(tools) {
+
+    if (!tools || !tools.length) {
+        return emptyMessage(
+            "Aucun outil renseigné."
+        );
+    }
+
+    return tools.map(tool => {
+
+        const type =
+            tool.tool_type === "DISASSEMBLY"
+                ? "Démontage"
+                : "Réglage";
+
+        return `
+            <span class="pill">
+                ${escapeHTML(type)} :
+                ${escapeHTML(tool.name)}
+            </span>
+        `;
+
+    }).join("");
+
+}
+
+function renderTools(tools) {
+
+    if (!tools || !tools.length) {
+        return "";
+    }
+
+    return `
+        <div class="tool-list">
+
+            <h4>
+                Outillage de démontage et de réglage
+            </h4>
+
+            ${renderToolPills(tools)}
+
+        </div>
+    `;
+
+}
+
 
 /* =====================================================
    FICHE COMPOSANT
@@ -659,35 +562,22 @@ function renderComponent(
     const componentPhotos = (
         photos || []
     ).filter(
-
         photo =>
-
-            photo.component_type === componentType
-
-            &&
-
+            photo.component_type === componentType &&
             Number(photo.component_id) ===
             Number(item.id)
-
     );
 
     const componentTools = (
         tools || []
     ).filter(
-
         tool =>
-
-            tool.component_type === componentType
-
-            &&
-
+            tool.component_type === componentType &&
             Number(tool.component_id) ===
             Number(item.id)
-
     );
 
     return `
-
         <article class="component">
 
             <h4>
@@ -696,7 +586,6 @@ function renderComponent(
 
             ${
                 item.description
-
                     ? `
                         <p>
                             ${escapeHTML(
@@ -704,7 +593,6 @@ function renderComponent(
                             )}
                         </p>
                     `
-
                     : ""
             }
 
@@ -726,114 +614,150 @@ function renderComponentList(
     tools
 ) {
 
-    if (!items.length) {
-
+    if (!items || !items.length) {
         return emptyMessage();
-
     }
 
     return items.map(
         item => renderComponent(
-
             item,
-
             componentType,
-
             photos,
-
             tools
-
         )
     ).join("");
 
 }
 
+
 /* =====================================================
-   ÉCRAN FONCTION
+   OUTILLAGE MOTEUR ET COMPARTIMENTS
    ===================================================== */
 
-async function loadFunction(
-    functionId,
-    engineId
+function renderMotorTooling(
+    motor,
+    compartments,
+    photos,
+    tools
 ) {
 
-    const [
-        engines,
-        functions,
-        motors
-    ] = await Promise.all([
+    const motorTools = (tools || []).filter(
+        tool =>
+            tool.component_type === "MOTOR" &&
+            Number(tool.component_id) ===
+            Number(motor.id)
+    );
 
-        apiGet("/engines"),
+    const compartmentTools = compartments.flatMap(
+        compartment => (tools || []).filter(
+            tool =>
+                tool.component_type ===
+                "MOTOR_COMPARTMENT" &&
+                Number(tool.component_id) ===
+                Number(compartment.id)
+        )
+    );
 
-        apiGet("/functions"),
+    // Regrouper les outils sans doublons.
+    const uniqueTools = new Map();
 
-        apiGet(
-            `/motors?function_id=${functionId}`
+    [...motorTools, ...compartmentTools].forEach(
+        tool => {
+
+            const key =
+                tool.tool_type + "|" +
+                String(tool.name)
+                    .trim()
+                    .toLowerCase();
+
+            if (!uniqueTools.has(key)) {
+                uniqueTools.set(key, tool);
+            }
+
+        }
+    );
+
+    const generalTools = [
+        ...uniqueTools.values()
+    ];
+
+    const compartmentsHTML = compartments.map(
+        compartment => {
+
+            const ownTools = (tools || []).filter(
+                tool =>
+                    tool.component_type ===
+                    "MOTOR_COMPARTMENT" &&
+                    Number(tool.component_id) ===
+                    Number(compartment.id)
+            );
+
+            return createGroup(
+                compartment.name,
+                `
+                    ${renderComponent(
+                        compartment,
+                        "MOTOR_COMPARTMENT",
+                        photos,
+                        []
+                    )}
+
+                    <h4>
+                        Outils de démontage et de réglage
+                    </h4>
+
+                    ${renderToolPills(ownTools)}
+                `
+            );
+
+        }
+    ).join("");
+
+    return createGroup(
+
+        "Outillage",
+
+        createGroup(
+            "Outillage général du moteur",
+            renderToolPills(generalTools),
+            true
         )
 
-    ]);
+        +
 
-    const engine = engines.find(
-        item => Number(item.id) === engineId
+        createGroup(
+            `Compartiments (${compartments.length})`,
+            compartmentsHTML || emptyMessage()
+        )
+
     );
 
-    const selectedFunction = functions.find(
-        item => Number(item.id) === functionId
-    );
+}
 
-    if (
-        !engine ||
-        !selectedFunction
-    ) {
 
-        throw new Error(
-            "Fonction introuvable"
-        );
+/* =====================================================
+   FONCTION PRINCIPALE
+   ===================================================== */
 
-    }
+async function loadPrimaryFunction(
+    selectedFunction,
+    engine
+) {
 
-    if (
-        selectedFunction.engine_type_id != null &&
-        Number(selectedFunction.engine_type_id) !==
-        engineId
-    ) {
-
-        throw new Error(
-            "Cette fonction n'appartient pas à cet engin"
-        );
-
-    }
-
-    updateBreadcrumb([
-
-        ["Accueil", "#/"],
-
-        [
-            engine.category,
-            `#/category/${engine.category}`
-        ],
-
-        [
-            engine.name,
-            `#/engine/${engineId}`
-        ],
-
-        [selectedFunction.name]
-
-    ]);
-
-    /* =====================================
-       CHARGEMENT DES DONNÉES
-       ===================================== */
+    const functionId = selectedFunction.id;
 
     const [
+        motors,
         functionSensors,
         functionLimits,
         photos,
         tools,
-        compartments,
-        ...motorDetails
+        documents
     ] = await Promise.all([
+
+        apiGet(
+            `/motors?function_id=${functionId}`
+        ),
 
         apiGet(
             `/function-sensors?function_id=${functionId}`,
@@ -845,27 +769,25 @@ async function loadFunction(
             true
         ),
 
-        apiGet(
-            "/photos",
-            true
-        ),
+        apiGet("/photos", true),
+
+        apiGet("/tools", true),
 
         apiGet(
-            "/tools",
+            `/documents?function_id=${functionId}`,
             true
-        ),
+        )
 
-        apiGet(
-            "/motor-compartments",
-            true
-        ),
+    ]);
 
-        ...motors.map(async motor => {
+    const motorDetails = await Promise.all(
+        motors.map(async motor => {
 
             const [
                 encoders,
                 sensors,
-                limits
+                limits,
+                compartments
             ] = await Promise.all([
 
                 apiGet(
@@ -878,210 +800,118 @@ async function loadFunction(
 
                 apiGet(
                     `/motor-limit-switches?motor_id=${motor.id}`
+                ),
+
+                apiGet(
+                    `/motor-compartments?motor_id=${motor.id}`,
+                    true
                 )
 
             ]);
 
             return {
-
                 motor,
-
                 encoders,
-
                 sensors,
-
-                limits
-
+                limits,
+                compartments: compartments || []
             };
 
         })
-
-    ]);
-
-    /* =====================================
-       COMPOSANTS DES MOTEURS
-       ===================================== */
-
-    const allEncoders = motorDetails.flatMap(
-        detail => detail.encoders.map(
-            item => ({
-
-                ...item,
-
-                motorName: detail.motor.name
-
-            })
-        )
     );
-
-    const allSensors = motorDetails.flatMap(
-        detail => detail.sensors.map(
-            item => ({
-
-                ...item,
-
-                motorName: detail.motor.name
-
-            })
-        )
-    );
-
-    const allLimits = motorDetails.flatMap(
-        detail => detail.limits.map(
-            item => ({
-
-                ...item,
-
-                motorName: detail.motor.name
-
-            })
-        )
-    );
-
-    /* =====================================
-       AFFICHAGE DES MOTEURS
-       ===================================== */
 
     const motorCards = motorDetails.map(
         detail => {
 
-            const motorCompartments = (
-                compartments || []
-            ).filter(
+            const motor = detail.motor;
 
-                item =>
-
-                    Number(item.motor_id) ===
-                    Number(detail.motor.id)
-
+            const motorPhotos = (photos || []).filter(
+                photo =>
+                    photo.component_type === "MOTOR" &&
+                    Number(photo.component_id) ===
+                    Number(motor.id)
             );
 
-            const extraContent =
+            return `
+                <article class="component">
 
-                createGroup(
+                    <h4>
+                        ${escapeHTML(motor.name)}
+                    </h4>
 
-                    `Compartiments (${motorCompartments.length})`,
+                    <p>
+                        ${escapeHTML(
+                            motor.description || ""
+                        )}
+                    </p>
 
-                    renderComponentList(
-                        motorCompartments,
-                        "MOTOR_COMPARTMENT",
+                    ${renderPhotos(motorPhotos)}
+
+                    ${createGroup(
+                        `Codeurs moteur (${detail.encoders.length})`,
+                        renderComponentList(
+                            detail.encoders,
+                            "ENCODER",
+                            photos,
+                            tools
+                        )
+                    )}
+
+                    ${createGroup(
+                        `Capteurs moteur (${detail.sensors.length})`,
+                        renderComponentList(
+                            detail.sensors,
+                            "MOTOR_SENSOR",
+                            photos,
+                            tools
+                        )
+                    )}
+
+                    ${createGroup(
+                        `Limit switch moteur (${detail.limits.length})`,
+                        renderComponentList(
+                            detail.limits,
+                            "MOTOR_LIMIT_SWITCH",
+                            photos,
+                            tools
+                        )
+                    )}
+
+                    ${renderMotorTooling(
+                        motor,
+                        detail.compartments,
                         photos,
                         tools
-                    )
+                    )}
 
-                )
-
-                +
-
-                createGroup(
-
-                    `Codeurs (${detail.encoders.length})`,
-
-                    renderComponentList(
-                        detail.encoders,
-                        "ENCODER",
-                        photos,
-                        tools
-                    )
-
-                )
-
-                +
-
-                createGroup(
-
-                    `Capteurs moteur (${detail.sensors.length})`,
-
-                    renderComponentList(
-                        detail.sensors,
-                        "MOTOR_SENSOR",
-                        photos,
-                        tools
-                    )
-
-                )
-
-                +
-
-                createGroup(
-
-                    `Limit switch moteur (${detail.limits.length})`,
-
-                    renderComponentList(
-                        detail.limits,
-                        "MOTOR_LIMIT_SWITCH",
-                        photos,
-                        tools
-                    )
-
-                );
-
-            return renderComponent(
-
-                detail.motor,
-
-                "MOTOR",
-
-                photos,
-
-                tools,
-
-                extraContent
-
-            );
+                </article>
+            `;
 
         }
     ).join("");
 
-    /* =====================================
-       AFFICHAGE TRANSVERSAL
-       ===================================== */
+    const documentHTML =
+        documents === null
+            ? `
+                <p class="muted">
+                    API documentaire non disponible.
+                </p>
+            `
+            : documents.length
+                ? documents.map(document => `
+                    <div class="component">
+                        <h4>
+                            ${escapeHTML(document.title)}
+                        </h4>
 
-    function renderWithMotor(
-        items,
-        type
-    ) {
-
-        if (!items.length) {
-
-            return emptyMessage();
-
-        }
-
-        return items.map(item => {
-
-            return renderComponent(
-
-                item,
-
-                type,
-
-                photos,
-
-                tools,
-
-                `
-                    <p class="muted">
-                        Moteur :
-                        ${escapeHTML(item.motorName)}
-                    </p>
-                `
-
-            );
-
-        }).join("");
-
-    }
-
-    const unavailable = `
-        <p class="muted">
-            API de cette rubrique non encore disponible.
-        </p>
-    `;
-
-    /* =====================================
-       ÉCRAN COMPLET
-       ===================================== */
+                        <p>
+                            ${escapeHTML(
+                                document.description || ""
+                            )}
+                        </p>
+                    </div>
+                `).join("")
+                : emptyMessage();
 
     contentArea.innerHTML = `
 
@@ -1095,111 +925,231 @@ async function loadFunction(
         </p>
 
         ${createGroup(
-
             `Moteurs (${motors.length})`,
-
             motorCards || emptyMessage(),
-
             true
-
         )}
 
         ${createGroup(
-
-            `Codeurs (${allEncoders.length})`,
-
-            renderWithMotor(
-                allEncoders,
-                "ENCODER"
-            )
-
-        )}
-
-        ${createGroup(
-
-            "Capteurs de fonction",
-
+            "Capteurs",
             functionSensors === null
-
-                ? unavailable
-
+                ? emptyMessage(
+                    "API non disponible."
+                )
                 : renderComponentList(
                     functionSensors,
                     "FUNCTION_SENSOR",
                     photos,
                     tools
                 )
-
         )}
 
         ${createGroup(
-
-            `Capteurs moteur (${allSensors.length})`,
-
-            renderWithMotor(
-                allSensors,
-                "MOTOR_SENSOR"
-            )
-
-        )}
-
-        ${createGroup(
-
-            "Limit switch de fonction",
-
+            "Limit switch",
             functionLimits === null
-
-                ? unavailable
-
+                ? emptyMessage(
+                    "API non disponible."
+                )
                 : renderComponentList(
                     functionLimits,
                     "FUNCTION_LIMIT_SWITCH",
                     photos,
                     tools
                 )
-
         )}
 
         ${createGroup(
-
-            `Limit switch moteur (${allLimits.length})`,
-
-            renderWithMotor(
-                allLimits,
-                "MOTOR_LIMIT_SWITCH"
-            )
-
-        )}
-
-        ${createGroup(
-
             "Documents associés",
-
-            `
-                <p class="muted">
-                    API documentaire à développer.
-                </p>
-            `
-
+            documentHTML
         )}
-
-        ${
-            photos === null || tools === null
-
-                ? `
-                    <p class="muted">
-                        Les photos ou les outillages
-                        ne sont pas encore accessibles
-                        via le Worker.
-                    </p>
-                `
-
-                : ""
-        }
 
     `;
 
 }
+
+
+/* =====================================================
+   FONCTION SUPPORT
+   ===================================================== */
+
+async function loadSupportFunction(
+    selectedFunction,
+    engine
+) {
+
+    const functionId = selectedFunction.id;
+
+    const [
+        equipments,
+        photos,
+        documents
+    ] = await Promise.all([
+
+        apiGet(
+            `/support-equipments?function_id=${functionId}`,
+            true
+        ),
+
+        apiGet("/photos", true),
+
+        apiGet(
+            `/documents?function_id=${functionId}`,
+            true
+        )
+
+    ]);
+
+    let equipmentsHTML = "";
+
+    if (equipments === null) {
+
+        equipmentsHTML = emptyMessage(
+            "API des équipements support indisponible."
+        );
+
+    } else if (!equipments.length) {
+
+        equipmentsHTML = emptyMessage(
+            "Aucun équipement ajouté pour cette fonction."
+        );
+
+    } else {
+
+        equipmentsHTML = equipments.map(
+            equipment => renderComponent(
+                equipment,
+                "SUPPORT_EQUIPMENT",
+                photos,
+                []
+            )
+        ).join("");
+
+    }
+
+    const documentsHTML =
+        documents === null
+            ? emptyMessage(
+                "API documentaire indisponible."
+            )
+            : documents.length
+                ? documents.map(document => `
+                    <article class="component">
+
+                        <h4>
+                            ${escapeHTML(document.title)}
+                        </h4>
+
+                        <p>
+                            ${escapeHTML(
+                                document.description || ""
+                            )}
+                        </p>
+
+                    </article>
+                `).join("")
+                : emptyMessage();
+
+    contentArea.innerHTML = `
+
+        <h1>
+            Fonction :
+            ${escapeHTML(selectedFunction.name)}
+        </h1>
+
+        <p class="muted">
+            ${escapeHTML(engine.name)}
+        </p>
+
+        ${createGroup(
+            `Équipements (${equipments?.length || 0})`,
+            equipmentsHTML,
+            true
+        )}
+
+        ${createGroup(
+            "Documentation de la fonction",
+            documentsHTML
+        )}
+
+    `;
+
+}
+
+
+/* =====================================================
+   SÉLECTION D'UNE FONCTION
+   ===================================================== */
+
+async function loadFunction(
+    functionId,
+    engineId
+) {
+
+    const [engines, functions] = await Promise.all([
+        apiGet("/engines"),
+        apiGet("/functions")
+    ]);
+
+    const engine = engines.find(
+        item => Number(item.id) === engineId
+    );
+
+    const selectedFunction = functions.find(
+        item => Number(item.id) === functionId
+    );
+
+    if (!engine || !selectedFunction) {
+
+        throw new Error(
+            "Fonction introuvable"
+        );
+
+    }
+
+    if (
+        Number(selectedFunction.engine_type_id) !==
+        engineId
+    ) {
+
+        throw new Error(
+            "Cette fonction n'appartient pas à cet engin"
+        );
+
+    }
+
+    updateBreadcrumb([
+        ["Accueil", "#/"],
+        [
+            engine.category,
+            `#/category/${engine.category}`
+        ],
+        [
+            engine.name,
+            `#/engine/${engineId}`
+        ],
+        [selectedFunction.name]
+    ]);
+
+    if (
+        selectedFunction.function_type === "SUPPORT"
+    ) {
+
+        await loadSupportFunction(
+            selectedFunction,
+            engine
+        );
+
+    } else {
+
+        await loadPrimaryFunction(
+            selectedFunction,
+            engine
+        );
+
+    }
+
+}
+
 
 /* =====================================================
    RECHERCHE
@@ -1207,67 +1157,51 @@ async function loadFunction(
 
 async function searchMEKA(query) {
 
-    const [
-        engines,
-        functions
-    ] = await Promise.all([
-
+    const [engines, functions] = await Promise.all([
         apiGet("/engines"),
-
         apiGet("/functions")
-
     ]);
 
-    const keyword = query.toLocaleLowerCase("fr");
+    const keyword =
+        query.toLocaleLowerCase("fr");
 
     const foundEngines = engines.filter(
         engine =>
-
             [
                 engine.name,
                 engine.manufacturer,
                 engine.description
             ].some(
-
-                value => String(value || "")
-                    .toLocaleLowerCase("fr")
-                    .includes(keyword)
-
+                value =>
+                    String(value || "")
+                        .toLocaleLowerCase("fr")
+                        .includes(keyword)
             )
     );
 
     const foundFunctions = functions.filter(
         item =>
-
             [
                 item.name,
                 item.engine_name
             ].some(
-
-                value => String(value || "")
-                    .toLocaleLowerCase("fr")
-                    .includes(keyword)
-
+                value =>
+                    String(value || "")
+                        .toLocaleLowerCase("fr")
+                        .includes(keyword)
             )
     );
 
     updateBreadcrumb([
-
         ["Accueil", "#/"],
-
         ["Recherche"]
-
     ]);
 
     const engineResults = foundEngines.map(
         engine => createLink(
-
             `#/engine/${engine.id}`,
-
             engine.name,
-
             "Type d'engin"
-
         )
     ).join("");
 
@@ -1276,60 +1210,40 @@ async function searchMEKA(query) {
 
             const engine = engines.find(
                 e =>
-
                     Number(e.id) ===
                     Number(item.engine_type_id)
-
-                    ||
-
-                    e.name === item.engine_name
             );
 
             if (!engine) {
-
                 return "";
-
             }
 
             return createLink(
-
                 `#/function/${item.id}/engine/${engine.id}`,
-
                 item.name,
-
                 `Fonction de ${engine.name}`
-
             );
 
         }
     ).join("");
 
-    const results =
-        engineResults + functionResults;
-
     contentArea.innerHTML = createPanel(
-
         `Recherche : ${query}`,
-
         `
             <div class="grid">
 
                 ${
-                    results ||
+                    engineResults +
+                    functionResults ||
                     emptyMessage("Aucun résultat")
                 }
 
             </div>
-
-            <p class="muted">
-                La recherche porte actuellement
-                sur les engins et les fonctions.
-            </p>
         `
-
     );
 
 }
+
 
 /* =====================================================
    ROUTEUR
@@ -1362,12 +1276,11 @@ async function renderRoute() {
         if (!parts[0]) {
 
             showHome();
-
             return;
 
         }
 
-        /* RTG / STS */
+        /* CATÉGORIE */
 
         if (
             parts[0] === "category" &&
@@ -1375,7 +1288,6 @@ async function renderRoute() {
         ) {
 
             await loadCategory(parts[1]);
-
             return;
 
         }
@@ -1405,11 +1317,8 @@ async function renderRoute() {
         ) {
 
             await loadFunction(
-
                 positiveId(parts[1]),
-
                 positiveId(parts[3])
-
             );
 
             return;
@@ -1436,53 +1345,37 @@ async function renderRoute() {
         const modules = {
 
             documents: [
-
                 "Documents",
-
-                "Les documents seront filtrés par type d'engin."
-
+                "Les documents sont filtrés par type d'engin."
             ],
 
             formations: [
-
                 "Formations",
-
-                "Le module Formations sera connecté prochainement."
-
+                "Module Formations en cours de développement."
             ],
 
             apropos: [
-
                 "À propos",
-
                 "MEKA : plateforme de connaissances techniques RTG et STS."
-
             ]
 
         };
 
         if (modules[parts[0]]) {
 
-            const [
-                title,
-                description
-            ] = modules[parts[0]];
+            const [title, description] =
+                modules[parts[0]];
 
             updateBreadcrumb([
-
                 ["Accueil", "#/"],
-
                 [title]
-
             ]);
 
-            contentArea.innerHTML = createPanel(
-
-                title,
-
-                `<p>${escapeHTML(description)}</p>`
-
-            );
+            contentArea.innerHTML =
+                createPanel(
+                    title,
+                    `<p>${escapeHTML(description)}</p>`
+                );
 
             return;
 
@@ -1500,12 +1393,9 @@ async function renderRoute() {
         );
 
         contentArea.innerHTML = `
-
             <section class="panel">
 
-                <h2>
-                    Erreur
-                </h2>
+                <h2>Erreur</h2>
 
                 <p class="error">
                     ${escapeHTML(error.message)}
@@ -1521,6 +1411,7 @@ async function renderRoute() {
     }
 
 }
+
 
 /* =====================================================
    BARRE DE RECHERCHE
@@ -1546,6 +1437,7 @@ document.getElementById("searchForm")
 
     });
 
+
 /* =====================================================
    ADMINISTRATION
    ===================================================== */
@@ -1559,8 +1451,9 @@ document.getElementById("adminBtn")
 
     });
 
+
 /* =====================================================
-   AGRANDISSEMENT PHOTOS
+   AGRANDISSEMENT DES PHOTOS
    ===================================================== */
 
 document.addEventListener(
@@ -1572,9 +1465,7 @@ document.addEventListener(
         );
 
         if (!button) {
-
             return;
-
         }
 
         const modal =
@@ -1586,14 +1477,8 @@ document.addEventListener(
         const caption =
             document.getElementById("photoCaption");
 
-        if (
-            !modal ||
-            !image ||
-            !caption
-        ) {
-
+        if (!modal || !image || !caption) {
             return;
-
         }
 
         image.src =
@@ -1611,8 +1496,9 @@ document.addEventListener(
     }
 );
 
+
 /* =====================================================
-   CHANGEMENT D'ÉCRAN
+   NAVIGATION
    ===================================================== */
 
 window.addEventListener(
@@ -1620,8 +1506,9 @@ window.addEventListener(
     renderRoute
 );
 
+
 /* =====================================================
-   DÉMARRAGE MEKA
+   DÉMARRAGE
    ===================================================== */
 
 renderRoute();
