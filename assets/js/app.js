@@ -612,4 +612,48 @@ document.getElementById("aboutBtn")
    DÉMARRAGE
    ===================================================== */
 
-showWelcome();
+function initializeMEKA() {
+
+    const homeSection =
+        document.getElementById("homeSection");
+
+    if (homeSection) {
+        homeSection.style.display = "flex";
+    }
+
+    const content =
+        document.getElementById("contentArea");
+
+    if (!content) {
+        console.error("MEKA : contentArea introuvable");
+        return;
+    }
+
+    content.innerHTML = `
+        <div class="home-grid">
+
+            <button
+                type="button"
+                class="hero-card rtg"
+                onclick="loadRTG()">
+
+                <strong>RTG</strong>
+                <span>Rubber Tyred Gantry</span>
+
+            </button>
+
+            <button
+                type="button"
+                class="hero-card sts"
+                onclick="loadSTS()">
+
+                <strong>STS</strong>
+                <span>Ship To Shore</span>
+
+            </button>
+
+        </div>
+    `;
+}
+
+initializeMEKA();
