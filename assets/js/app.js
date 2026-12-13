@@ -1,14 +1,14 @@
-/* =====================================================
+/* =========================================================
    MEKA RTG & STS
-   FRONTEND V1.2
+   FRONTEND V1.3
    Cloudflare Pages + Worker + D1
-   ===================================================== */
+   ========================================================= */
 
 "use strict";
 
-/* =====================================================
+/* =========================================================
    CONFIGURATION
-   ===================================================== */
+   ========================================================= */
 
 const API_BASE =
     "https://meka-rtg-sts.kauljeancharles.workers.dev";
@@ -19,10 +19,9 @@ const contentArea =
 const breadcrumb =
     document.getElementById("breadcrumb");
 
-
-/* =====================================================
+/* =========================================================
    UTILITAIRES
-   ===================================================== */
+   ========================================================= */
 
 function escapeHTML(value) {
 
@@ -211,10 +210,9 @@ function updateBreadcrumb(items) {
 
 }
 
-
-/* =====================================================
+/* =========================================================
    ACCUEIL
-   ===================================================== */
+   ========================================================= */
 
 function showHome() {
 
@@ -226,9 +224,7 @@ function showHome() {
 
         <section class="hero">
 
-            <h1>
-                MEKA RTG & STS
-            </h1>
+            <h1>MEKA RTG & STS</h1>
 
             <p class="muted">
                 Base de connaissances techniques
@@ -259,10 +255,9 @@ function showHome() {
 
 }
 
-
-/* =====================================================
+/* =========================================================
    CATÉGORIES RTG / STS
-   ===================================================== */
+   ========================================================= */
 
 async function loadCategory(category) {
 
@@ -286,21 +281,17 @@ async function loadCategory(category) {
     ).join("");
 
     contentArea.innerHTML = createPanel(
-
         `Types d'engins ${category}`,
-
         filtered.length
             ? `<div class="grid">${cards}</div>`
             : emptyMessage()
-
     );
 
 }
 
-
-/* =====================================================
+/* =========================================================
    TYPE D'ENGIN
-   ===================================================== */
+   ========================================================= */
 
 async function loadEngine(engineId) {
 
@@ -314,16 +305,11 @@ async function loadEngine(engineId) {
     );
 
     if (!engine) {
-
-        throw new Error(
-            "Type d'engin introuvable"
-        );
-
+        throw new Error("Type d'engin introuvable");
     }
 
     const engineFunctions = functions.filter(
-        item =>
-            Number(item.engine_type_id) === engineId
+        item => Number(item.engine_type_id) === engineId
     );
 
     const primary = engineFunctions.filter(
@@ -346,19 +332,15 @@ async function loadEngine(engineId) {
     function renderFunctions(items) {
 
         if (!items.length) {
-
             return emptyMessage();
-
         }
 
         return `
             <div class="grid">
-
                 ${items.map(item => createLink(
                     `#/function/${item.id}/engine/${engineId}`,
                     item.name
                 )).join("")}
-
             </div>
         `;
 
@@ -402,8 +384,8 @@ async function loadEngine(engineId) {
             "Documents et formations",
             `
                 <p class="muted">
-                    Les documents seront filtrés
-                    par type d'engin.
+                    Les documents et formations
+                    sont organisés par type d'engin.
                 </p>
             `
         )}
@@ -411,12 +393,11 @@ async function loadEngine(engineId) {
 
 }
 
+/* =========================================================
+   CHEMINS DES FICHIERS
+   ========================================================= */
 
-/* =====================================================
-   PHOTOS
-   ===================================================== */
-
-function getPhotoPath(path) {
+function getFilePath(path) {
 
     if (
         typeof path !== "string" ||
@@ -424,6 +405,9 @@ function getPhotoPath(path) {
     ) {
         return null;
     }
+
+    // Les fichiers sont servis par Cloudflare Pages.
+    // Les URL externes et les chemins parents sont refusés.
 
     if (
         /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(path)
@@ -433,16 +417,28 @@ function getPhotoPath(path) {
 
     const cleanPath = path.replace(/^\/+/, "");
 
-    if (cleanPath.split("/").includes("..")) {
+    const segments = cleanPath.split("/");
+
+    if (
+        segments.some(
+            segment =>
+                segment === ".." ||
+                segment === "." ||
+                !segment
+        )
+    ) {
         return null;
     }
 
-    return "/" + cleanPath
-        .split("/")
+    return "/" + segments
         .map(encodeURIComponent)
         .join("/");
 
 }
+
+/* =========================================================
+   PHOTOS
+   ========================================================= */
 
 function renderPhotos(photos) {
 
@@ -450,42 +446,151 @@ function renderPhotos(photos) {
         return "";
     }
 
+    const html = photos.map(photo => {
+
+        const src = getFilePath(
+            photo.file_path
+        );
+
+        if (!src) {
+            return "";
+        }
+
+        const title =
+            photo.photo_type === "NAMEPLATE"
+                ? "Plaque signalétique"
+                : photo.title ||
+                  "Photo complémentaire";
+
+        return `
+            <button
+                type="button"
+                class="photo-button"
+                data-photo="${escapeHTML(src)}"
+                data-caption="${escapeHTML(title)}"
+            >
+                <img
+                    src="${escapeHTML(src)}"
+                    alt="${escapeHTML(title)}"
+                    loading="lazy"
+                >
+
+                <span>
+                    ${escapeHTML(title)}
+                </span>
+            </button>
+        `;
+
+    }).join("");
+
+    return html
+        ? `<div class="photos">${html}</div>`
+        : "";
+
+}
+
+/* =========================================================
+   DOCUMENTS PDF / EXCEL / POWERPOINT
+   ========================================================= */
+
+function getDocumentFormat(fileName) {
+
+    const name = String(fileName || "").toLowerCase();
+
+    if (name.endsWith(".pdf")) {
+        return "PDF";
+    }
+
+    if (
+        name.endsWith(".xls") ||
+        name.endsWith(".xlsx")
+    ) {
+        return "EXCEL";
+    }
+
+    if (
+        name.endsWith(".ppt") ||
+        name.endsWith(".pptx")
+    ) {
+        return "POWERPOINT";
+    }
+
+    return "AUTRE";
+
+}
+
+function renderDocuments(documents) {
+
+    if (!documents || !documents.length) {
+        return emptyMessage(
+            "Aucun document associé."
+        );
+    }
+
     return `
-        <div class="photos">
+        <div class="list-container">
 
-            ${photos.map(photo => {
+            ${documents.map(document => {
 
-                const src = getPhotoPath(
-                    photo.file_path
+                const filePath = getFilePath(
+                    document.file_path
                 );
 
-                if (!src) {
-                    return "";
+                const format = getDocumentFormat(
+                    document.file_name ||
+                    document.file_path
+                );
+
+                if (!filePath) {
+                    return `
+                        <div class="component">
+                            <strong>
+                                ${escapeHTML(document.title)}
+                            </strong>
+                            <p class="muted">
+                                Fichier indisponible.
+                            </p>
+                        </div>
+                    `;
                 }
 
-                const title =
-                    photo.photo_type === "NAMEPLATE"
-                        ? "Plaque signalétique"
-                        : photo.title ||
-                          "Photo complémentaire";
-
                 return `
-                    <button
-                        type="button"
-                        class="photo-button"
-                        data-photo="${escapeHTML(src)}"
-                        data-caption="${escapeHTML(title)}"
-                    >
-                        <img
-                            src="${escapeHTML(src)}"
-                            alt="${escapeHTML(title)}"
-                            loading="lazy"
-                        >
+                    <div class="component">
 
-                        <span>
-                            ${escapeHTML(title)}
-                        </span>
-                    </button>
+                        <h4>
+                            ${escapeHTML(document.title)}
+                        </h4>
+
+                        <p class="muted">
+                            Format : ${format}
+                        </p>
+
+                        ${
+                            document.description
+                                ? `<p>${escapeHTML(
+                                    document.description
+                                )}</p>`
+                                : ""
+                        }
+
+                        <a
+                            class="tile"
+                            href="${escapeHTML(filePath)}"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+                            Ouvrir le document
+                        </a>
+
+                        <a
+                            class="tile"
+                            href="${escapeHTML(filePath)}"
+                            download
+                        >
+                            Télécharger
+                        </a>
+
+                    </div>
                 `;
 
             }).join("")}
@@ -495,10 +600,9 @@ function renderPhotos(photos) {
 
 }
 
-
-/* =====================================================
+/* =========================================================
    OUTILLAGE
-   ===================================================== */
+   ========================================================= */
 
 function renderToolPills(tools) {
 
@@ -546,10 +650,9 @@ function renderTools(tools) {
 
 }
 
-
-/* =====================================================
+/* =========================================================
    FICHE COMPOSANT
-   ===================================================== */
+   ========================================================= */
 
 function renderComponent(
     item,
@@ -586,13 +689,9 @@ function renderComponent(
 
             ${
                 item.description
-                    ? `
-                        <p>
-                            ${escapeHTML(
-                                item.description
-                            )}
-                        </p>
-                    `
+                    ? `<p>${escapeHTML(
+                        item.description
+                    )}</p>`
                     : ""
             }
 
@@ -629,10 +728,9 @@ function renderComponentList(
 
 }
 
-
-/* =====================================================
+/* =========================================================
    OUTILLAGE MOTEUR ET COMPARTIMENTS
-   ===================================================== */
+   ========================================================= */
 
 function renderMotorTooling(
     motor,
@@ -658,7 +756,6 @@ function renderMotorTooling(
         )
     );
 
-    // Regrouper les outils sans doublons.
     const uniqueTools = new Map();
 
     [...motorTools, ...compartmentTools].forEach(
@@ -714,7 +811,6 @@ function renderMotorTooling(
     ).join("");
 
     return createGroup(
-
         "Outillage",
 
         createGroup(
@@ -729,15 +825,13 @@ function renderMotorTooling(
             `Compartiments (${compartments.length})`,
             compartmentsHTML || emptyMessage()
         )
-
     );
 
 }
 
-
-/* =====================================================
+/* =========================================================
    FONCTION PRINCIPALE
-   ===================================================== */
+   ========================================================= */
 
 async function loadPrimaryFunction(
     selectedFunction,
@@ -890,29 +984,6 @@ async function loadPrimaryFunction(
         }
     ).join("");
 
-    const documentHTML =
-        documents === null
-            ? `
-                <p class="muted">
-                    API documentaire non disponible.
-                </p>
-            `
-            : documents.length
-                ? documents.map(document => `
-                    <div class="component">
-                        <h4>
-                            ${escapeHTML(document.title)}
-                        </h4>
-
-                        <p>
-                            ${escapeHTML(
-                                document.description || ""
-                            )}
-                        </p>
-                    </div>
-                `).join("")
-                : emptyMessage();
-
     contentArea.innerHTML = `
 
         <h1>
@@ -933,9 +1004,7 @@ async function loadPrimaryFunction(
         ${createGroup(
             "Capteurs",
             functionSensors === null
-                ? emptyMessage(
-                    "API non disponible."
-                )
+                ? emptyMessage("API indisponible.")
                 : renderComponentList(
                     functionSensors,
                     "FUNCTION_SENSOR",
@@ -947,9 +1016,7 @@ async function loadPrimaryFunction(
         ${createGroup(
             "Limit switch",
             functionLimits === null
-                ? emptyMessage(
-                    "API non disponible."
-                )
+                ? emptyMessage("API indisponible.")
                 : renderComponentList(
                     functionLimits,
                     "FUNCTION_LIMIT_SWITCH",
@@ -960,17 +1027,18 @@ async function loadPrimaryFunction(
 
         ${createGroup(
             "Documents associés",
-            documentHTML
+            documents === null
+                ? emptyMessage("API documentaire indisponible.")
+                : renderDocuments(documents)
         )}
 
     `;
 
 }
 
-
-/* =====================================================
+/* =========================================================
    FONCTION SUPPORT
-   ===================================================== */
+   ========================================================= */
 
 async function loadSupportFunction(
     selectedFunction,
@@ -979,23 +1047,14 @@ async function loadSupportFunction(
 
     const functionId = selectedFunction.id;
 
-    const [
-        equipments,
-        photos,
-        documents
-    ] = await Promise.all([
+    const [equipments, photos] = await Promise.all([
 
         apiGet(
             `/support-equipments?function_id=${functionId}`,
             true
         ),
 
-        apiGet("/photos", true),
-
-        apiGet(
-            `/documents?function_id=${functionId}`,
-            true
-        )
+        apiGet("/photos", true)
 
     ]);
 
@@ -1015,39 +1074,37 @@ async function loadSupportFunction(
 
     } else {
 
-        equipmentsHTML = equipments.map(
-            equipment => renderComponent(
-                equipment,
-                "SUPPORT_EQUIPMENT",
-                photos,
-                []
-            )
-        ).join("");
+        const equipmentCards = await Promise.all(
+            equipments.map(async equipment => {
+
+                const documents = await apiGet(
+                    `/support-equipment-documents?equipment_id=${equipment.id}`,
+                    true
+                );
+
+                return renderComponent(
+                    equipment,
+                    "SUPPORT_EQUIPMENT",
+                    photos,
+                    [],
+
+                    createGroup(
+                        "Documents associés",
+
+                        documents === null
+                            ? emptyMessage(
+                                "API documentaire indisponible."
+                            )
+                            : renderDocuments(documents)
+                    )
+                );
+
+            })
+        );
+
+        equipmentsHTML = equipmentCards.join("");
 
     }
-
-    const documentsHTML =
-        documents === null
-            ? emptyMessage(
-                "API documentaire indisponible."
-            )
-            : documents.length
-                ? documents.map(document => `
-                    <article class="component">
-
-                        <h4>
-                            ${escapeHTML(document.title)}
-                        </h4>
-
-                        <p>
-                            ${escapeHTML(
-                                document.description || ""
-                            )}
-                        </p>
-
-                    </article>
-                `).join("")
-                : emptyMessage();
 
     contentArea.innerHTML = `
 
@@ -1066,19 +1123,13 @@ async function loadSupportFunction(
             true
         )}
 
-        ${createGroup(
-            "Documentation de la fonction",
-            documentsHTML
-        )}
-
     `;
 
 }
 
-
-/* =====================================================
+/* =========================================================
    SÉLECTION D'UNE FONCTION
-   ===================================================== */
+   ========================================================= */
 
 async function loadFunction(
     functionId,
@@ -1099,22 +1150,16 @@ async function loadFunction(
     );
 
     if (!engine || !selectedFunction) {
-
-        throw new Error(
-            "Fonction introuvable"
-        );
-
+        throw new Error("Fonction introuvable");
     }
 
     if (
         Number(selectedFunction.engine_type_id) !==
         engineId
     ) {
-
         throw new Error(
             "Cette fonction n'appartient pas à cet engin"
         );
-
     }
 
     updateBreadcrumb([
@@ -1150,10 +1195,9 @@ async function loadFunction(
 
 }
 
-
-/* =====================================================
+/* =========================================================
    RECHERCHE
-   ===================================================== */
+   ========================================================= */
 
 async function searchMEKA(query) {
 
@@ -1231,23 +1275,20 @@ async function searchMEKA(query) {
         `Recherche : ${query}`,
         `
             <div class="grid">
-
                 ${
                     engineResults +
                     functionResults ||
                     emptyMessage("Aucun résultat")
                 }
-
             </div>
         `
     );
 
 }
 
-
-/* =====================================================
+/* =========================================================
    ROUTEUR
-   ===================================================== */
+   ========================================================= */
 
 async function renderRoute() {
 
@@ -1271,16 +1312,10 @@ async function renderRoute() {
 
     try {
 
-        /* ACCUEIL */
-
         if (!parts[0]) {
-
             showHome();
             return;
-
         }
-
-        /* CATÉGORIE */
 
         if (
             parts[0] === "category" &&
@@ -1291,8 +1326,6 @@ async function renderRoute() {
             return;
 
         }
-
-        /* TYPE D'ENGIN */
 
         if (
             parts[0] === "engine" &&
@@ -1306,8 +1339,6 @@ async function renderRoute() {
             return;
 
         }
-
-        /* FONCTION */
 
         if (
             parts[0] === "function" &&
@@ -1325,8 +1356,6 @@ async function renderRoute() {
 
         }
 
-        /* RECHERCHE */
-
         if (
             parts[0] === "search" &&
             parts[1]
@@ -1340,13 +1369,11 @@ async function renderRoute() {
 
         }
 
-        /* MODULES */
-
         const modules = {
 
             documents: [
                 "Documents",
-                "Les documents sont filtrés par type d'engin."
+                "Les documents sont organisés par type d'engin."
             ],
 
             formations: [
@@ -1381,16 +1408,11 @@ async function renderRoute() {
 
         }
 
-        throw new Error(
-            "Écran introuvable"
-        );
+        throw new Error("Écran introuvable");
 
     } catch (error) {
 
-        console.error(
-            "MEKA :",
-            error
-        );
+        console.error("MEKA :", error);
 
         contentArea.innerHTML = `
             <section class="panel">
@@ -1412,10 +1434,9 @@ async function renderRoute() {
 
 }
 
-
-/* =====================================================
+/* =========================================================
    BARRE DE RECHERCHE
-   ===================================================== */
+   ========================================================= */
 
 document.getElementById("searchForm")
     ?.addEventListener("submit", event => {
@@ -1437,10 +1458,9 @@ document.getElementById("searchForm")
 
     });
 
-
-/* =====================================================
+/* =========================================================
    ADMINISTRATION
-   ===================================================== */
+   ========================================================= */
 
 document.getElementById("adminBtn")
     ?.addEventListener("click", () => {
@@ -1451,10 +1471,9 @@ document.getElementById("adminBtn")
 
     });
 
-
-/* =====================================================
+/* =========================================================
    AGRANDISSEMENT DES PHOTOS
-   ===================================================== */
+   ========================================================= */
 
 document.addEventListener(
     "click",
@@ -1496,19 +1515,17 @@ document.addEventListener(
     }
 );
 
-
-/* =====================================================
+/* =========================================================
    NAVIGATION
-   ===================================================== */
+   ========================================================= */
 
 window.addEventListener(
     "hashchange",
     renderRoute
 );
 
-
-/* =====================================================
+/* =========================================================
    DÉMARRAGE
-   ===================================================== */
+   ========================================================= */
 
 renderRoute();
