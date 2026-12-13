@@ -1,6 +1,6 @@
 /* =====================================================
    MEKA RTG & STS
-   FRONTEND V1.1 PREMIUM
+   FRONTEND V1.3 PREMIUM
    CHARTE GRAPHIQUE MEKA
    ===================================================== */
 
@@ -436,9 +436,15 @@ summary:focus-visible {
 
     padding: 30px;
 
-    max-width: 1450px;
+    max-width: none;
 
     margin: 0 auto;
+
+    background: linear-gradient(
+        145deg,
+        #F5F2E9 0%,
+        #EDF3EF 100%
+    );
 
 }
 
@@ -559,7 +565,7 @@ p {
 
     text-align: center;
 
-    margin: 30px 0 35px;
+    margin: 10px 0 25px;
 
 }
 
@@ -571,13 +577,13 @@ p {
         46px
     );
 
-    margin-bottom: 12px;
+    margin-bottom: 8px;
 
 }
 
 .hero p {
 
-    font-size: 17px;
+    font-size: 16px;
 
 }
 
@@ -593,98 +599,183 @@ p {
     grid-template-columns:
         repeat(2, minmax(0, 1fr));
 
-    gap: 28px;
+    gap: 18px;
 
-    max-width: 950px;
+    width: 100%;
 
-    margin: 30px auto;
+    max-width: none;
 
-}
+    margin: 15px auto 0;
 
-.hero-card {
-
-    min-height: 280px;
-
-    border-radius: 20px;
-
-    display: flex;
-
-    flex-direction: column;
-
-    align-items: center;
-
-    justify-content: center;
-
-    text-align: center;
-
-    gap: 14px;
-
-    padding: 25px;
-
-    color: var(--meka-white);
-
-    box-shadow: var(--meka-shadow-hover);
-
-    transition:
-        transform 0.25s ease,
-        box-shadow 0.25s ease;
-
-}
-
-.hero-card:hover {
-
-    transform: translateY(-6px);
-
-    box-shadow:
-        0 18px 38px rgba(2, 26, 32, 0.25);
-
-}
-
-.hero-card strong {
-
-    font-size: clamp(
-        45px,
-        6vw,
-        72px
-    );
-
-    line-height: 1;
-
-    font-weight: 800;
-
-}
-
-.hero-card span {
-
-    font-size: 17px;
-
-    font-weight: 500;
-
-}
-
-.hero-card.rtg {
-
-    background: linear-gradient(
-        135deg,
-        var(--meka-blue-night),
-        var(--meka-blue-petrol)
-    );
-
-}
-
-.hero-card.sts {
-
-    background: linear-gradient(
-        135deg,
-        #007F83,
-        var(--meka-green)
-    );
+    align-items: stretch;
 
 }
 
 
 /* =====================================================
-   15. PANNEAUX
+   15. DIMENSIONS DES CARTES
+   ===================================================== */
+
+.hero-card {
+
+    position: relative;
+
+    width: 100%;
+
+    min-height: 600px;
+
+    height: clamp(
+        420px,
+        67vh,
+        760px
+    );
+
+    padding: 35px;
+
+    border-radius: 16px;
+
+    overflow: hidden;
+
+    display: flex;
+
+    flex-direction: column;
+
+    justify-content: flex-end;
+
+    align-items: flex-start;
+
+    text-align: left;
+
+    color: var(--meka-white);
+
+    background-size: cover;
+
+    background-position: center;
+
+    background-repeat: no-repeat;
+
+    box-shadow:
+        0 8px 25px rgba(2, 26, 32, 0.15);
+
+    transition:
+        transform 0.3s ease,
+        box-shadow 0.3s ease;
+
+}
+
+
+/* =====================================================
+   16. CARTE RTG AVEC PHOTO
+   ===================================================== */
+
+.hero-card.rtg {
+
+    background-image:
+
+        linear-gradient(
+            180deg,
+            rgba(2, 26, 32, 0.04) 0%,
+            rgba(2, 26, 32, 0.15) 45%,
+            rgba(2, 26, 32, 0.85) 100%
+        ),
+
+        url("/assets/images/rtg-card.jpg");
+
+    background-position: center;
+
+}
+
+
+/* =====================================================
+   17. CARTE STS AVEC PHOTO
+   ===================================================== */
+
+.hero-card.sts {
+
+    background-image:
+
+        linear-gradient(
+            180deg,
+            rgba(2, 26, 32, 0.04) 0%,
+            rgba(2, 26, 32, 0.15) 45%,
+            rgba(2, 26, 32, 0.85) 100%
+        ),
+
+        url("/assets/images/sts-card.jpg");
+
+    background-position: center;
+
+}
+
+
+/* =====================================================
+   18. TITRES DES CARTES
+   ===================================================== */
+
+.hero-card strong {
+
+    position: relative;
+
+    z-index: 2;
+
+    font-size: clamp(
+        48px,
+        5vw,
+        76px
+    );
+
+    font-weight: 800;
+
+    line-height: 1;
+
+    color: var(--meka-white);
+
+    text-shadow:
+        0 3px 12px rgba(0, 0, 0, 0.5);
+
+}
+
+
+/* =====================================================
+   19. SOUS-TITRES
+   ===================================================== */
+
+.hero-card span {
+
+    position: relative;
+
+    z-index: 2;
+
+    font-size: 18px;
+
+    font-weight: 600;
+
+    color: var(--meka-white);
+
+    margin-top: 12px;
+
+    text-shadow:
+        0 2px 8px rgba(0, 0, 0, 0.5);
+
+}
+
+
+/* =====================================================
+   20. EFFET AU SURVOL
+   ===================================================== */
+
+.hero-card:hover {
+
+    transform: translateY(-5px);
+
+    box-shadow:
+        0 18px 40px rgba(2, 26, 32, 0.25);
+
+}
+
+
+/* =====================================================
+   21. PANNEAUX
    ===================================================== */
 
 .panel {
@@ -715,7 +806,7 @@ p {
 
 
 /* =====================================================
-   16. GRILLES
+   22. GRILLES
    ===================================================== */
 
 .grid {
@@ -734,7 +825,7 @@ p {
 
 
 /* =====================================================
-   17. CARTES DE NAVIGATION
+   23. CARTES DE NAVIGATION
    ===================================================== */
 
 .tile {
@@ -797,7 +888,7 @@ p {
 
 
 /* =====================================================
-   18. SECTIONS DÉPLIABLES
+   24. SECTIONS DÉPLIABLES
    ===================================================== */
 
 .detail-group {
@@ -854,7 +945,7 @@ p {
 
 
 /* =====================================================
-   19. FICHES COMPOSANTS
+   25. FICHES COMPOSANTS
    ===================================================== */
 
 .component {
@@ -890,7 +981,7 @@ p {
 
 
 /* =====================================================
-   20. PHOTOS
+   26. PHOTOS
    ===================================================== */
 
 .photos {
@@ -972,7 +1063,7 @@ p {
 
 
 /* =====================================================
-   21. OUTILLAGE
+   27. OUTILLAGE
    ===================================================== */
 
 .tool-list {
@@ -1009,7 +1100,7 @@ p {
 
 
 /* =====================================================
-   22. MESSAGES
+   28. MESSAGES
    ===================================================== */
 
 .empty {
@@ -1043,7 +1134,7 @@ p {
 
 
 /* =====================================================
-   23. FENÊTRES MODALES
+   29. FENÊTRES MODALES
    ===================================================== */
 
 dialog {
@@ -1101,7 +1192,7 @@ dialog button:hover {
 
 
 /* =====================================================
-   24. AGRANDISSEMENT PHOTO
+   30. AGRANDISSEMENT PHOTO
    ===================================================== */
 
 .photo-modal {
@@ -1140,10 +1231,10 @@ dialog button:hover {
 
 
 /* =====================================================
-   25. RESPONSIVE TABLETTE
+   31. RESPONSIVE TABLETTE
    ===================================================== */
 
-@media (max-width: 900px) {
+@media (max-width: 1000px) {
 
     .header {
 
@@ -1193,13 +1284,23 @@ dialog button:hover {
 
     .home-grid {
 
-        gap: 18px;
+        gap: 14px;
 
     }
 
     .hero-card {
 
-        min-height: 220px;
+        min-height: 400px;
+
+        height: 55vh;
+
+        padding: 25px;
+
+    }
+
+    .hero-card strong {
+
+        font-size: 54px;
 
     }
 
@@ -1207,7 +1308,7 @@ dialog button:hover {
 
 
 /* =====================================================
-   26. RESPONSIVE MOBILE
+   32. RESPONSIVE MOBILE
    ===================================================== */
 
 @media (max-width: 650px) {
@@ -1315,7 +1416,13 @@ dialog button:hover {
 
     .hero {
 
-        margin: 20px 0;
+        margin: 15px 0 20px;
+
+    }
+
+    .hero h1 {
+
+        font-size: 28px;
 
     }
 
@@ -1323,13 +1430,19 @@ dialog button:hover {
 
         grid-template-columns: 1fr;
 
-        gap: 15px;
+        gap: 16px;
 
     }
 
     .hero-card {
 
-        min-height: 175px;
+        min-height: 260px;
+
+        height: 35vh;
+
+        max-height: 400px;
+
+        padding: 25px;
 
     }
 
@@ -1341,7 +1454,7 @@ dialog button:hover {
 
     .hero-card span {
 
-        font-size: 14px;
+        font-size: 15px;
 
     }
 
@@ -1385,7 +1498,7 @@ dialog button:hover {
 
 
 /* =====================================================
-   27. PETITS ÉCRANS
+   33. PETITS ÉCRANS
    ===================================================== */
 
 @media (max-width: 380px) {
@@ -1424,7 +1537,9 @@ dialog button:hover {
 
     .hero-card {
 
-        min-height: 150px;
+        min-height: 220px;
+
+        height: 32vh;
 
     }
 
@@ -1438,7 +1553,7 @@ dialog button:hover {
 
 
 /* =====================================================
-   28. ACCESSIBILITÉ
+   34. ACCESSIBILITÉ
    ===================================================== */
 
 @media (prefers-reduced-motion: reduce) {
