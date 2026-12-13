@@ -1,96 +1,286 @@
 /* =====================================================
    MEKA RTG & STS
    FRONTEND V1.1
-   Navigation par écrans et composants techniques
+   Navigation par écrans
+   Cloudflare Pages + Worker + D1
+   ===================================================== */
+
+"use strict";
+
+/* =====================================================
+   CONFIGURATION API
    ===================================================== */
 
 const API_BASE =
-  "https://meka-rtg-sts.kauljeancharles.workers.dev";
+    "https://meka-rtg-sts.kauljeancharles.workers.dev";
 
-const contentArea = document.getElementById("contentArea");
-const breadcrumb = document.getElementById("breadcrumb");
+const contentArea =
+    document.getElementById("contentArea");
 
-const adminBtn = document.getElementById("adminBtn");
-const adminModal = document.getElementById("adminModal");
-const closeAdminBtn = document.getElementById("closeAdminBtn");
-
-let currentEngine = null;
-let currentFunction = null;
+const breadcrumb =
+    document.getElementById("breadcrumb");
 
 /* =====================================================
    UTILITAIRES
    ===================================================== */
 
 function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  }[char]));
+
+    return String(value ?? "").replace(
+        /[&<>"']/g,
+        char => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        })[char]
+    );
+
 }
 
-async function apiGet(path) {
-  const response = await fetch(API_BASE + path);
+function positiveId(value) {
 
-  if (!response.ok) {
-    throw new Error("Erreur API : " + response.status);
-  }
+    const id = Number(value);
 
-  return response.json();
+    return Number.isSafeInteger(id) && id > 0
+        ? id
+        : null;
+
+}
+
+async function apiGet(path, optional = false) {
+
+    try {
+
+        const response = await fetch(
+            API_BASE + path,
+            {
+                headers: {
+                    Accept: "application/json"
+                }
+            }
+        );
+
+        if (!response.ok) {
+
+            throw new Error(
+                `Erreur API ${path} : ${response.status}`
+            );
+
+        }
+
+        const data = await response.json();
+
+        if (!Array.isArray(data)) {
+
+            throw new Error(
+                "Réponse API inattendue"
+            );
+
+        }
+
+        return data;
+
+    } catch (error) {
+
+        if (optional) {
+
+            console.warn(
+                "Module indisponible :",
+                path,
+                error
+            );
+
+            return null;
+
+        }
+
+        throw error;
+
+    }
+
 }
 
 function showLoading() {
-  contentArea.innerHTML = `
-    <div class="welcome-card">
-      <p>Chargement des données MEKA...</p>
-    </div>
-  `;
+
+    contentArea.innerHTML = `
+        <section class="panel">
+            <p>Chargement des données MEKA...</p>
+        </section>
+    `;
+
 }
 
-function showError(error) {
-  console.error(error);
+function emptyMessage(
+    message = "Aucune donnée enregistrée."
+) {
 
-  contentArea.innerHTML = `
-    <div class="welcome-card">
-      <h2>Une erreur est survenue</h2>
-      <p>${escapeHTML(error.message)}</p>
-    </div>
-  `;
+    return `
+        <p class="empty">
+            ${escapeHTML(message)}
+        </p>
+    `;
+
 }
 
-function emptyMessage() {
-  return `<p>Aucune donnée enregistrée.</p>`;
+function createPanel(title, content) {
+
+    return `
+        <section class="panel">
+
+            <h2>
+                ${escapeHTML(title)}
+            </h2>
+
+            ${content}
+
+        </section>
+    `;
+
 }
+
+function createGroup(
+    title,
+    content,
+    opened = false
+) {
+
+    return `
+        <details
+            class="detail-group"
+            ${opened ? "open" : ""}
+        >
+
+            <summary>
+                ${escapeHTML(title)}
+            </summary>
+
+            <div class="group-body">
+
+                ${content || emptyMessage()}
+
+            </div>
+
+        </details>
+    `;
+
+}
+
+function createLink(
+    href,
+    title,
+    subtitle = ""
+) {
+
+    return `
+        <a
+            href="${escapeHTML(href)}"
+            class="tile"
+        >
+
+            <strong>
+                ${escapeHTML(title)}
+            </strong>
+
+            ${
+                subtitle
+                    ? `<small>${escapeHTML(subtitle)}</small>`
+                    : ""
+            }
+
+        </a>
+    `;
+
+}
+
+/* =====================================================
+   FIL D'ARIANE
+   ===================================================== */
 
 function updateBreadcrumb(items) {
-  breadcrumb.innerHTML = items
-    .map(item => escapeHTML(item))
-    .join(" &gt; ");
+
+    breadcrumb.innerHTML = items.map(
+        ([label, href]) => {
+
+            if (href) {
+
+                return `
+                    <a href="${escapeHTML(href)}">
+                        ${escapeHTML(label)}
+                    </a>
+                `;
+
+            }
+
+            return `
+                <span>
+                    ${escapeHTML(label)}
+                </span>
+            `;
+
+        }
+    ).join(
+        '<span aria-hidden="true">›</span>'
+    );
+
 }
 
 /* =====================================================
    ACCUEIL
    ===================================================== */
 
-function showWelcome() {
-  currentEngine = null;
-  currentFunction = null;
+function showHome() {
 
-  breadcrumb.innerHTML = "";
+    updateBreadcrumb([
+        ["Accueil"]
+    ]);
 
-  document.getElementById("homeSection").style.display = "flex";
+    contentArea.innerHTML = `
 
-  contentArea.innerHTML = `
-    <div class="welcome-card">
-      <h2>Bienvenue dans MEKA</h2>
-      <p>
-        Sélectionnez RTG ou STS pour consulter
-        les connaissances techniques.
-      </p>
-    </div>
-  `;
+        <section class="hero">
+
+            <h1>
+                MEKA RTG & STS
+            </h1>
+
+            <p class="muted">
+                Base de connaissances techniques
+            </p>
+
+        </section>
+
+        <section class="home-grid">
+
+            <a
+                href="#/category/RTG"
+                class="hero-card rtg"
+            >
+
+                <strong>RTG</strong>
+
+                <span>
+                    Rubber Tyred Gantry
+                </span>
+
+            </a>
+
+            <a
+                href="#/category/STS"
+                class="hero-card sts"
+            >
+
+                <strong>STS</strong>
+
+                <span>
+                    Ship To Shore
+                </span>
+
+            </a>
+
+        </section>
+    `;
+
 }
 
 /* =====================================================
@@ -98,59 +288,44 @@ function showWelcome() {
    ===================================================== */
 
 async function loadCategory(category) {
-  showLoading();
 
-  try {
-    const engines = await apiGet("/engines");
-
-    const filtered = engines.filter(
-      engine => engine.category === category
+    const engines = await apiGet(
+        "/engines"
     );
 
-    document.getElementById("homeSection").style.display = "none";
+    const filtered = engines.filter(
+        engine => engine.category === category
+    );
 
-    updateBreadcrumb(["Accueil", category]);
+    updateBreadcrumb([
+        ["Accueil", "#/"],
+        [category]
+    ]);
 
-    let html = `
-      <div class="welcome-card">
-        <h2>Types d'engins ${category}</h2>
-        <div class="list-container">
-    `;
+    const cards = filtered.map(
+        engine => createLink(
+            `#/engine/${engine.id}`,
+            engine.name,
+            engine.manufacturer || ""
+        )
+    ).join("");
 
-    if (!filtered.length) {
-      html += emptyMessage();
-    }
+    contentArea.innerHTML = createPanel(
 
-    filtered.forEach(engine => {
-      html += `
-        <button
-          class="list-item"
-          type="button"
-          data-action="engine"
-          data-id="${engine.id}"
-        >
-          <strong>${escapeHTML(engine.name)}</strong>
-          <br>
-          ${escapeHTML(engine.manufacturer || "")}
-        </button>
-      `;
-    });
+        `Types d'engins ${category}`,
 
-    html += `</div></div>`;
+        filtered.length
 
-    contentArea.innerHTML = html;
+            ? `
+                <div class="grid">
+                    ${cards}
+                </div>
+            `
 
-  } catch (error) {
-    showError(error);
-  }
-}
+            : emptyMessage()
 
-function loadRTG() {
-  return loadCategory("RTG");
-}
+    );
 
-function loadSTS() {
-  return loadCategory("STS");
 }
 
 /* =====================================================
@@ -158,502 +333,1295 @@ function loadSTS() {
    ===================================================== */
 
 async function loadEngine(engineId) {
-  showLoading();
 
-  try {
-    const [engines, functions] = await Promise.all([
-      apiGet("/engines"),
-      apiGet("/functions")
+    const [
+        engines,
+        functions
+    ] = await Promise.all([
+
+        apiGet("/engines"),
+
+        apiGet("/functions")
+
     ]);
 
     const engine = engines.find(
-      item => Number(item.id) === Number(engineId)
+        item => Number(item.id) === engineId
     );
 
     if (!engine) {
-      throw new Error("Type d'engin introuvable");
+
+        throw new Error(
+            "Type d'engin introuvable"
+        );
+
     }
 
-    currentEngine = engine;
-
     const engineFunctions = functions.filter(
-      item => item.engine_name === engine.name
+        item =>
+
+            Number(item.engine_type_id) === engineId
+
+            ||
+
+            (
+                item.engine_type_id == null &&
+                item.engine_name === engine.name
+            )
     );
 
     const primary = engineFunctions.filter(
-      item => item.function_type === "PRIMARY"
+        item => item.function_type === "PRIMARY"
     );
 
     const support = engineFunctions.filter(
-      item => item.function_type === "SUPPORT"
+        item => item.function_type === "SUPPORT"
     );
 
     updateBreadcrumb([
-      "Accueil",
-      engine.category,
-      engine.name
+
+        ["Accueil", "#/"],
+
+        [
+            engine.category,
+            `#/category/${engine.category}`
+        ],
+
+        [engine.name]
+
     ]);
 
     function renderFunctions(items) {
-      if (!items.length) return emptyMessage();
 
-      return items.map(item => `
-        <button
-          class="list-item"
-          type="button"
-          data-action="function"
-          data-id="${item.id}"
-        >
-          ${escapeHTML(item.name)}
-        </button>
-      `).join("");
+        if (!items.length) {
+
+            return emptyMessage();
+
+        }
+
+        return `
+            <div class="grid">
+
+                ${items.map(item => createLink(
+
+                    `#/function/${item.id}/engine/${engineId}`,
+
+                    item.name
+
+                )).join("")}
+
+            </div>
+        `;
+
     }
 
     contentArea.innerHTML = `
-      <div class="welcome-card">
 
-        <h2>${escapeHTML(engine.name)}</h2>
+        <h1>
+            ${escapeHTML(engine.name)}
+        </h1>
 
-        <p>
-          ${escapeHTML(engine.description || "")}
-        </p>
+        ${createPanel(
 
-        <h3>Fonctions principales</h3>
+            "Informations générales",
 
-        <div class="list-container">
-          ${renderFunctions(primary)}
-        </div>
+            `
+                <p>
+                    ${escapeHTML(
+                        engine.description ||
+                        "Description non renseignée"
+                    )}
+                </p>
 
-        <br>
+                <p class="muted">
 
-        <h3>Fonctions support</h3>
+                    Constructeur :
 
-        <div class="list-container">
-          ${renderFunctions(support)}
-        </div>
+                    ${escapeHTML(
+                        engine.manufacturer ||
+                        "Non renseigné"
+                    )}
 
-      </div>
+                </p>
+            `
+        )}
+
+        ${createPanel(
+
+            "Fonctions principales",
+
+            renderFunctions(primary)
+
+        )}
+
+        ${createPanel(
+
+            "Fonctions support",
+
+            renderFunctions(support)
+
+        )}
+
+        ${createPanel(
+
+            "Documents et formations",
+
+            `
+                <p class="muted">
+                    Les documents seront filtrés
+                    par type d'engin lorsque
+                    les APIs documentaires
+                    seront disponibles.
+                </p>
+            `
+        )}
     `;
 
-  } catch (error) {
-    showError(error);
-  }
 }
 
 /* =====================================================
-   PHOTOS
+   GESTION DES PHOTOS
    ===================================================== */
 
-async function loadPhotos(componentType, componentId) {
-  try {
-    return await apiGet(
-      "/photos?component_type=" +
-      encodeURIComponent(componentType) +
-      "&component_id=" +
-      encodeURIComponent(componentId)
+function getPhotoPath(path) {
+
+    if (
+        typeof path !== "string" ||
+        !path.trim()
+    ) {
+
+        return null;
+
+    }
+
+    // Refuser les URL externes et protocoles.
+    if (
+        /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(path)
+    ) {
+
+        return null;
+
+    }
+
+    const cleanPath = path.replace(
+        /^\/+/,
+        ""
     );
-  } catch (error) {
-    console.warn("Photos indisponibles :", error);
-    return [];
-  }
+
+    // Empêcher la navigation vers un dossier parent.
+    if (
+        cleanPath.split("/").includes("..")
+    ) {
+
+        return null;
+
+    }
+
+    return "/" + cleanPath
+        .split("/")
+        .map(encodeURIComponent)
+        .join("/");
+
 }
 
 function renderPhotos(photos) {
-  if (!photos.length) {
-    return "";
-  }
 
-  return `
-    <div class="photos">
-      ${photos.map(photo => {
+    if (!photos || !photos.length) {
 
-        const path = String(photo.file_path || "");
+        return "";
 
-        if (
-          !path ||
-          path.startsWith("//") ||
-          /^[a-z]+:/i.test(path)
-        ) {
-          return "";
+    }
+
+    const html = photos.map(photo => {
+
+        const src = getPhotoPath(
+            photo.file_path
+        );
+
+        if (!src) {
+
+            return "";
+
         }
 
-        const src = "/" + path.replace(/^\/+/, "");
+        const title =
+
+            photo.photo_type === "NAMEPLATE"
+
+                ? "Plaque signalétique"
+
+                : photo.title ||
+                  "Photo complémentaire";
 
         return `
-          <button
-            class="photo-button"
-            type="button"
-            data-action="photo"
-            data-src="${escapeHTML(src)}"
-            data-title="${escapeHTML(photo.title || "Photo")}"
-          >
-            <img
-              src="${escapeHTML(src)}"
-              alt="${escapeHTML(photo.title || "Photo du composant")}"
-              loading="lazy"
+
+            <button
+                type="button"
+                class="photo-button"
+
+                data-photo="${escapeHTML(src)}"
+
+                data-caption="${escapeHTML(title)}"
             >
-            <span>
-              ${escapeHTML(
-                photo.photo_type === "NAMEPLATE"
-                  ? "Plaque signalétique"
-                  : photo.title || "Photo"
-              )}
-            </span>
-          </button>
+
+                <img
+                    src="${escapeHTML(src)}"
+
+                    alt="${escapeHTML(title)}"
+
+                    loading="lazy"
+                >
+
+                <span>
+                    ${escapeHTML(title)}
+                </span>
+
+            </button>
         `;
-      }).join("")}
-    </div>
-  `;
+
+    }).join("");
+
+    return html
+
+        ? `
+            <div class="photos">
+                ${html}
+            </div>
+        `
+
+        : "";
+
 }
 
 /* =====================================================
    OUTILLAGE
    ===================================================== */
 
-async function loadTools(componentType, componentId) {
-  try {
-    return await apiGet(
-      "/tools?component_type=" +
-      encodeURIComponent(componentType) +
-      "&component_id=" +
-      encodeURIComponent(componentId)
-    );
-  } catch (error) {
-    console.warn("Outillage indisponible :", error);
-    return [];
-  }
-}
-
 function renderTools(tools) {
-  if (!tools.length) return "";
 
-  return `
-    <div class="tool-list">
-      <h4>Outillage</h4>
+    if (!tools || !tools.length) {
 
-      ${tools.map(tool => `
-        <div class="list-item">
-          <strong>${escapeHTML(tool.name)}</strong>
-          <br>
-          ${tool.tool_type === "DISASSEMBLY"
-            ? "Démontage"
-            : "Réglage"}
-          <br>
-          ${escapeHTML(tool.description || "")}
+        return "";
+
+    }
+
+    return `
+
+        <div class="tool-list">
+
+            <h4>
+                Outils de démontage et de réglage
+            </h4>
+
+            ${tools.map(tool => {
+
+                const type =
+
+                    tool.tool_type === "DISASSEMBLY"
+
+                        ? "Démontage"
+
+                        : "Réglage";
+
+                return `
+
+                    <span class="pill">
+
+                        ${escapeHTML(type)}
+
+                        :
+
+                        ${escapeHTML(tool.name)}
+
+                    </span>
+
+                `;
+
+            }).join("")}
+
         </div>
-      `).join("")}
+    `;
 
-    </div>
-  `;
 }
 
 /* =====================================================
-   COMPOSANTS
+   FICHE COMPOSANT
    ===================================================== */
 
-async function renderComponent(item, componentType) {
-  const [photos, tools] = await Promise.all([
-    loadPhotos(componentType, item.id),
-    loadTools(componentType, item.id)
-  ]);
+function renderComponent(
+    item,
+    componentType,
+    photos,
+    tools,
+    additionalContent = ""
+) {
 
-  return `
-    <article class="component-card">
+    const componentPhotos = (
+        photos || []
+    ).filter(
 
-      <h4>${escapeHTML(item.name)}</h4>
+        photo =>
 
-      <p>${escapeHTML(item.description || "")}</p>
+            photo.component_type === componentType
 
-      ${renderPhotos(photos)}
+            &&
 
-      ${renderTools(tools)}
+            Number(photo.component_id) ===
+            Number(item.id)
 
-    </article>
-  `;
+    );
+
+    const componentTools = (
+        tools || []
+    ).filter(
+
+        tool =>
+
+            tool.component_type === componentType
+
+            &&
+
+            Number(tool.component_id) ===
+            Number(item.id)
+
+    );
+
+    return `
+
+        <article class="component">
+
+            <h4>
+                ${escapeHTML(item.name)}
+            </h4>
+
+            ${
+                item.description
+
+                    ? `
+                        <p>
+                            ${escapeHTML(
+                                item.description
+                            )}
+                        </p>
+                    `
+
+                    : ""
+            }
+
+            ${renderPhotos(componentPhotos)}
+
+            ${renderTools(componentTools)}
+
+            ${additionalContent}
+
+        </article>
+    `;
+
 }
 
-async function renderComponentList(items, componentType) {
-  if (!items || !items.length) {
-    return emptyMessage();
-  }
+function renderComponentList(
+    items,
+    componentType,
+    photos,
+    tools
+) {
 
-  const cards = await Promise.all(
-    items.map(item => renderComponent(item, componentType))
-  );
+    if (!items.length) {
 
-  return cards.join("");
+        return emptyMessage();
+
+    }
+
+    return items.map(
+        item => renderComponent(
+
+            item,
+
+            componentType,
+
+            photos,
+
+            tools
+
+        )
+    ).join("");
+
 }
 
 /* =====================================================
    ÉCRAN FONCTION
    ===================================================== */
 
-async function loadFunction(functionId) {
-  showLoading();
+async function loadFunction(
+    functionId,
+    engineId
+) {
 
-  try {
-    const functions = await apiGet("/functions");
+    const [
+        engines,
+        functions,
+        motors
+    ] = await Promise.all([
 
-    const selectedFunction = functions.find(
-      item => Number(item.id) === Number(functionId)
-    );
+        apiGet("/engines"),
 
-    if (!selectedFunction) {
-      throw new Error("Fonction introuvable");
-    }
+        apiGet("/functions"),
 
-    currentFunction = selectedFunction;
+        apiGet(
+            `/motors?function_id=${functionId}`
+        )
 
-    updateBreadcrumb([
-      "Accueil",
-      currentEngine?.category || "",
-      currentEngine?.name || "",
-      selectedFunction.name
     ]);
 
-    const motors = await apiGet(
-      "/motors?function_id=" + functionId
+    const engine = engines.find(
+        item => Number(item.id) === engineId
     );
 
-    const motorDetails = await Promise.all(
-      motors.map(async motor => {
-
-        const [encoders, sensors, limits] = await Promise.all([
-          apiGet("/encoders?motor_id=" + motor.id),
-          apiGet("/motor-sensors?motor_id=" + motor.id),
-          apiGet("/motor-limit-switches?motor_id=" + motor.id)
-        ]);
-
-        return {
-          motor,
-          encoders,
-          sensors,
-          limits
-        };
-      })
+    const selectedFunction = functions.find(
+        item => Number(item.id) === functionId
     );
 
-    const motorCards = await Promise.all(
-      motorDetails.map(async detail => {
+    if (
+        !engine ||
+        !selectedFunction
+    ) {
 
-        const motorHTML = await renderComponent(
-          detail.motor,
-          "MOTOR"
+        throw new Error(
+            "Fonction introuvable"
         );
 
-        const encodersHTML = await renderComponentList(
-          detail.encoders,
-          "ENCODER"
+    }
+
+    if (
+        selectedFunction.engine_type_id != null &&
+        Number(selectedFunction.engine_type_id) !==
+        engineId
+    ) {
+
+        throw new Error(
+            "Cette fonction n'appartient pas à cet engin"
         );
 
-        const sensorsHTML = await renderComponentList(
-          detail.sensors,
-          "MOTOR_SENSOR"
-        );
+    }
 
-        const limitsHTML = await renderComponentList(
-          detail.limits,
-          "MOTOR_LIMIT_SWITCH"
-        );
+    updateBreadcrumb([
 
-        return `
-          <details class="detail-group">
+        ["Accueil", "#/"],
 
-            <summary>
-              ${escapeHTML(detail.motor.name)}
-            </summary>
+        [
+            engine.category,
+            `#/category/${engine.category}`
+        ],
 
-            <div class="group-body">
+        [
+            engine.name,
+            `#/engine/${engineId}`
+        ],
 
-              ${motorHTML}
+        [selectedFunction.name]
 
-              <h3>Codeurs</h3>
-              ${encodersHTML}
+    ]);
 
-              <h3>Capteurs moteur</h3>
-              ${sensorsHTML}
+    /* =====================================
+       CHARGEMENT DES DONNÉES
+       ===================================== */
 
-              <h3>Limit switch moteur</h3>
-              ${limitsHTML}
+    const [
+        functionSensors,
+        functionLimits,
+        photos,
+        tools,
+        compartments,
+        ...motorDetails
+    ] = await Promise.all([
 
-            </div>
+        apiGet(
+            `/function-sensors?function_id=${functionId}`,
+            true
+        ),
 
-          </details>
-        `;
-      })
+        apiGet(
+            `/function-limit-switches?function_id=${functionId}`,
+            true
+        ),
+
+        apiGet(
+            "/photos",
+            true
+        ),
+
+        apiGet(
+            "/tools",
+            true
+        ),
+
+        apiGet(
+            "/motor-compartments",
+            true
+        ),
+
+        ...motors.map(async motor => {
+
+            const [
+                encoders,
+                sensors,
+                limits
+            ] = await Promise.all([
+
+                apiGet(
+                    `/encoders?motor_id=${motor.id}`
+                ),
+
+                apiGet(
+                    `/motor-sensors?motor_id=${motor.id}`
+                ),
+
+                apiGet(
+                    `/motor-limit-switches?motor_id=${motor.id}`
+                )
+
+            ]);
+
+            return {
+
+                motor,
+
+                encoders,
+
+                sensors,
+
+                limits
+
+            };
+
+        })
+
+    ]);
+
+    /* =====================================
+       COMPOSANTS DES MOTEURS
+       ===================================== */
+
+    const allEncoders = motorDetails.flatMap(
+        detail => detail.encoders.map(
+            item => ({
+
+                ...item,
+
+                motorName: detail.motor.name
+
+            })
+        )
     );
 
-    contentArea.innerHTML = `
-      <div class="welcome-card">
+    const allSensors = motorDetails.flatMap(
+        detail => detail.sensors.map(
+            item => ({
 
-        <h2>
-          Fonction : ${escapeHTML(selectedFunction.name)}
-        </h2>
+                ...item,
 
-        <p>
-          ${escapeHTML(currentEngine?.name || "")}
+                motorName: detail.motor.name
+
+            })
+        )
+    );
+
+    const allLimits = motorDetails.flatMap(
+        detail => detail.limits.map(
+            item => ({
+
+                ...item,
+
+                motorName: detail.motor.name
+
+            })
+        )
+    );
+
+    /* =====================================
+       AFFICHAGE DES MOTEURS
+       ===================================== */
+
+    const motorCards = motorDetails.map(
+        detail => {
+
+            const motorCompartments = (
+                compartments || []
+            ).filter(
+
+                item =>
+
+                    Number(item.motor_id) ===
+                    Number(detail.motor.id)
+
+            );
+
+            const extraContent =
+
+                createGroup(
+
+                    `Compartiments (${motorCompartments.length})`,
+
+                    renderComponentList(
+                        motorCompartments,
+                        "MOTOR_COMPARTMENT",
+                        photos,
+                        tools
+                    )
+
+                )
+
+                +
+
+                createGroup(
+
+                    `Codeurs (${detail.encoders.length})`,
+
+                    renderComponentList(
+                        detail.encoders,
+                        "ENCODER",
+                        photos,
+                        tools
+                    )
+
+                )
+
+                +
+
+                createGroup(
+
+                    `Capteurs moteur (${detail.sensors.length})`,
+
+                    renderComponentList(
+                        detail.sensors,
+                        "MOTOR_SENSOR",
+                        photos,
+                        tools
+                    )
+
+                )
+
+                +
+
+                createGroup(
+
+                    `Limit switch moteur (${detail.limits.length})`,
+
+                    renderComponentList(
+                        detail.limits,
+                        "MOTOR_LIMIT_SWITCH",
+                        photos,
+                        tools
+                    )
+
+                );
+
+            return renderComponent(
+
+                detail.motor,
+
+                "MOTOR",
+
+                photos,
+
+                tools,
+
+                extraContent
+
+            );
+
+        }
+    ).join("");
+
+    /* =====================================
+       AFFICHAGE TRANSVERSAL
+       ===================================== */
+
+    function renderWithMotor(
+        items,
+        type
+    ) {
+
+        if (!items.length) {
+
+            return emptyMessage();
+
+        }
+
+        return items.map(item => {
+
+            return renderComponent(
+
+                item,
+
+                type,
+
+                photos,
+
+                tools,
+
+                `
+                    <p class="muted">
+                        Moteur :
+                        ${escapeHTML(item.motorName)}
+                    </p>
+                `
+
+            );
+
+        }).join("");
+
+    }
+
+    const unavailable = `
+        <p class="muted">
+            API de cette rubrique non encore disponible.
         </p>
-
-        <h3>Moteurs et composants associés</h3>
-
-        ${motorCards.join("") || emptyMessage()}
-
-        <p class="module-note">
-          Les capteurs et limit switch directement
-          rattachés à la fonction seront affichés
-          lorsque leurs routes API seront activées.
-        </p>
-
-      </div>
     `;
 
-  } catch (error) {
-    showError(error);
-  }
+    /* =====================================
+       ÉCRAN COMPLET
+       ===================================== */
+
+    contentArea.innerHTML = `
+
+        <h1>
+            Fonction :
+            ${escapeHTML(selectedFunction.name)}
+        </h1>
+
+        <p class="muted">
+            ${escapeHTML(engine.name)}
+        </p>
+
+        ${createGroup(
+
+            `Moteurs (${motors.length})`,
+
+            motorCards || emptyMessage(),
+
+            true
+
+        )}
+
+        ${createGroup(
+
+            `Codeurs (${allEncoders.length})`,
+
+            renderWithMotor(
+                allEncoders,
+                "ENCODER"
+            )
+
+        )}
+
+        ${createGroup(
+
+            "Capteurs de fonction",
+
+            functionSensors === null
+
+                ? unavailable
+
+                : renderComponentList(
+                    functionSensors,
+                    "FUNCTION_SENSOR",
+                    photos,
+                    tools
+                )
+
+        )}
+
+        ${createGroup(
+
+            `Capteurs moteur (${allSensors.length})`,
+
+            renderWithMotor(
+                allSensors,
+                "MOTOR_SENSOR"
+            )
+
+        )}
+
+        ${createGroup(
+
+            "Limit switch de fonction",
+
+            functionLimits === null
+
+                ? unavailable
+
+                : renderComponentList(
+                    functionLimits,
+                    "FUNCTION_LIMIT_SWITCH",
+                    photos,
+                    tools
+                )
+
+        )}
+
+        ${createGroup(
+
+            `Limit switch moteur (${allLimits.length})`,
+
+            renderWithMotor(
+                allLimits,
+                "MOTOR_LIMIT_SWITCH"
+            )
+
+        )}
+
+        ${createGroup(
+
+            "Documents associés",
+
+            `
+                <p class="muted">
+                    API documentaire à développer.
+                </p>
+            `
+
+        )}
+
+        ${
+            photos === null || tools === null
+
+                ? `
+                    <p class="muted">
+                        Les photos ou les outillages
+                        ne sont pas encore accessibles
+                        via le Worker.
+                    </p>
+                `
+
+                : ""
+        }
+
+    `;
+
 }
 
 /* =====================================================
-   NAVIGATION
+   RECHERCHE
    ===================================================== */
 
-contentArea.addEventListener("click", event => {
-  const button = event.target.closest("[data-action]");
+async function searchMEKA(query) {
 
-  if (!button) return;
+    const [
+        engines,
+        functions
+    ] = await Promise.all([
 
-  const action = button.dataset.action;
+        apiGet("/engines"),
 
-  if (action === "engine") {
-    loadEngine(Number(button.dataset.id));
-  }
+        apiGet("/functions")
 
-  if (action === "function") {
-    loadFunction(Number(button.dataset.id));
-  }
+    ]);
 
-  if (action === "photo") {
-    const src = button.dataset.src;
-    const title = button.dataset.title;
+    const keyword = query.toLocaleLowerCase("fr");
 
-    const modal = document.getElementById("photoModal");
+    const foundEngines = engines.filter(
+        engine =>
 
-    if (modal) {
-      document.getElementById("largePhoto").src = src;
-      document.getElementById("photoCaption").textContent = title;
-      modal.showModal();
-    } else {
-      window.open(src, "_blank", "noopener");
+            [
+                engine.name,
+                engine.manufacturer,
+                engine.description
+            ].some(
+
+                value => String(value || "")
+                    .toLocaleLowerCase("fr")
+                    .includes(keyword)
+
+            )
+    );
+
+    const foundFunctions = functions.filter(
+        item =>
+
+            [
+                item.name,
+                item.engine_name
+            ].some(
+
+                value => String(value || "")
+                    .toLocaleLowerCase("fr")
+                    .includes(keyword)
+
+            )
+    );
+
+    updateBreadcrumb([
+
+        ["Accueil", "#/"],
+
+        ["Recherche"]
+
+    ]);
+
+    const engineResults = foundEngines.map(
+        engine => createLink(
+
+            `#/engine/${engine.id}`,
+
+            engine.name,
+
+            "Type d'engin"
+
+        )
+    ).join("");
+
+    const functionResults = foundFunctions.map(
+        item => {
+
+            const engine = engines.find(
+                e =>
+
+                    Number(e.id) ===
+                    Number(item.engine_type_id)
+
+                    ||
+
+                    e.name === item.engine_name
+            );
+
+            if (!engine) {
+
+                return "";
+
+            }
+
+            return createLink(
+
+                `#/function/${item.id}/engine/${engine.id}`,
+
+                item.name,
+
+                `Fonction de ${engine.name}`
+
+            );
+
+        }
+    ).join("");
+
+    const results =
+        engineResults + functionResults;
+
+    contentArea.innerHTML = createPanel(
+
+        `Recherche : ${query}`,
+
+        `
+            <div class="grid">
+
+                ${
+                    results ||
+                    emptyMessage("Aucun résultat")
+                }
+
+            </div>
+
+            <p class="muted">
+                La recherche porte actuellement
+                sur les engins et les fonctions.
+            </p>
+        `
+
+    );
+
+}
+
+/* =====================================================
+   ROUTEUR
+   ===================================================== */
+
+async function renderRoute() {
+
+    showLoading();
+
+    let path = "";
+
+    try {
+
+        path = decodeURIComponent(
+            window.location.hash.slice(2) || ""
+        );
+
+    } catch {
+
+        path = "";
+
     }
-  }
-});
+
+    const parts = path.split("/");
+
+    try {
+
+        /* ACCUEIL */
+
+        if (!parts[0]) {
+
+            showHome();
+
+            return;
+
+        }
+
+        /* RTG / STS */
+
+        if (
+            parts[0] === "category" &&
+            ["RTG", "STS"].includes(parts[1])
+        ) {
+
+            await loadCategory(parts[1]);
+
+            return;
+
+        }
+
+        /* TYPE D'ENGIN */
+
+        if (
+            parts[0] === "engine" &&
+            positiveId(parts[1])
+        ) {
+
+            await loadEngine(
+                positiveId(parts[1])
+            );
+
+            return;
+
+        }
+
+        /* FONCTION */
+
+        if (
+            parts[0] === "function" &&
+            positiveId(parts[1]) &&
+            parts[2] === "engine" &&
+            positiveId(parts[3])
+        ) {
+
+            await loadFunction(
+
+                positiveId(parts[1]),
+
+                positiveId(parts[3])
+
+            );
+
+            return;
+
+        }
+
+        /* RECHERCHE */
+
+        if (
+            parts[0] === "search" &&
+            parts[1]
+        ) {
+
+            await searchMEKA(
+                parts.slice(1).join("/")
+            );
+
+            return;
+
+        }
+
+        /* MODULES */
+
+        const modules = {
+
+            documents: [
+
+                "Documents",
+
+                "Les documents seront filtrés par type d'engin."
+
+            ],
+
+            formations: [
+
+                "Formations",
+
+                "Le module Formations sera connecté prochainement."
+
+            ],
+
+            apropos: [
+
+                "À propos",
+
+                "MEKA : plateforme de connaissances techniques RTG et STS."
+
+            ]
+
+        };
+
+        if (modules[parts[0]]) {
+
+            const [
+                title,
+                description
+            ] = modules[parts[0]];
+
+            updateBreadcrumb([
+
+                ["Accueil", "#/"],
+
+                [title]
+
+            ]);
+
+            contentArea.innerHTML = createPanel(
+
+                title,
+
+                `<p>${escapeHTML(description)}</p>`
+
+            );
+
+            return;
+
+        }
+
+        throw new Error(
+            "Écran introuvable"
+        );
+
+    } catch (error) {
+
+        console.error(
+            "MEKA :",
+            error
+        );
+
+        contentArea.innerHTML = `
+
+            <section class="panel">
+
+                <h2>
+                    Erreur
+                </h2>
+
+                <p class="error">
+                    ${escapeHTML(error.message)}
+                </p>
+
+                <a href="#/">
+                    Retour à l'accueil
+                </a>
+
+            </section>
+        `;
+
+    }
+
+}
+
+/* =====================================================
+   BARRE DE RECHERCHE
+   ===================================================== */
+
+document.getElementById("searchForm")
+    ?.addEventListener("submit", event => {
+
+        event.preventDefault();
+
+        const query = document
+            .getElementById("searchInput")
+            .value
+            .trim();
+
+        if (query) {
+
+            window.location.hash =
+                "#/search/" +
+                encodeURIComponent(query);
+
+        }
+
+    });
 
 /* =====================================================
    ADMINISTRATION
    ===================================================== */
 
-adminBtn?.addEventListener("click", () => {
-  adminModal?.showModal();
-});
+document.getElementById("adminBtn")
+    ?.addEventListener("click", () => {
 
-closeAdminBtn?.addEventListener("click", () => {
-  adminModal?.close();
-});
+        document
+            .getElementById("adminModal")
+            ?.showModal();
 
-/* =====================================================
-   MENU LATÉRAL
-   ===================================================== */
-
-function showModule(title, message) {
-  document.getElementById("homeSection").style.display = "none";
-
-  updateBreadcrumb([title]);
-
-  contentArea.innerHTML = `
-    <div class="welcome-card">
-      <h2>${escapeHTML(title)}</h2>
-      <p>${escapeHTML(message)}</p>
-    </div>
-  `;
-}
-
-document.getElementById("documentsBtn")
-  ?.addEventListener("click", () => {
-    showModule(
-      "Documents",
-      "Les documents seront filtrés par type d'engin."
-    );
-  });
-
-document.getElementById("trainingsBtn")
-  ?.addEventListener("click", () => {
-    showModule(
-      "Formations",
-      "Module de formation en cours de développement."
-    );
-  });
-
-document.getElementById("photosBtn")
-  ?.addEventListener("click", () => {
-    showModule(
-      "Photos",
-      "Les photos sont accessibles depuis les composants."
-    );
-  });
-
-document.getElementById("aboutBtn")
-  ?.addEventListener("click", () => {
-    showModule(
-      "À propos",
-      "MEKA : plateforme de connaissances techniques RTG et STS."
-    );
-  });
+    });
 
 /* =====================================================
-   DÉMARRAGE
+   AGRANDISSEMENT PHOTOS
    ===================================================== */
 
-function initializeMEKA() {
+document.addEventListener(
+    "click",
+    event => {
 
-    const homeSection =
-        document.getElementById("homeSection");
+        const button = event.target.closest(
+            "[data-photo]"
+        );
 
-    if (homeSection) {
-        homeSection.style.display = "flex";
+        if (!button) {
+
+            return;
+
+        }
+
+        const modal =
+            document.getElementById("photoModal");
+
+        const image =
+            document.getElementById("largePhoto");
+
+        const caption =
+            document.getElementById("photoCaption");
+
+        if (
+            !modal ||
+            !image ||
+            !caption
+        ) {
+
+            return;
+
+        }
+
+        image.src =
+            button.dataset.photo;
+
+        image.alt =
+            button.dataset.caption ||
+            "Photo technique";
+
+        caption.textContent =
+            button.dataset.caption || "";
+
+        modal.showModal();
+
     }
+);
 
-    const content =
-        document.getElementById("contentArea");
+/* =====================================================
+   CHANGEMENT D'ÉCRAN
+   ===================================================== */
 
-    if (!content) {
-        console.error("MEKA : contentArea introuvable");
-        return;
-    }
+window.addEventListener(
+    "hashchange",
+    renderRoute
+);
 
-    content.innerHTML = `
-        <div class="home-grid">
+/* =====================================================
+   DÉMARRAGE MEKA
+   ===================================================== */
 
-            <button
-                type="button"
-                class="hero-card rtg"
-                onclick="loadRTG()">
-
-                <strong>RTG</strong>
-                <span>Rubber Tyred Gantry</span>
-
-            </button>
-
-            <button
-                type="button"
-                class="hero-card sts"
-                onclick="loadSTS()">
-
-                <strong>STS</strong>
-                <span>Ship To Shore</span>
-
-            </button>
-
-        </div>
-    `;
-}
-
-initializeMEKA();
+renderRoute();
