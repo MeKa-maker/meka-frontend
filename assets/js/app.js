@@ -1890,21 +1890,27 @@ async function showAdminDashboard() {
             `
                 <div class="grid">
 
-                    ${modules.map(
-                        ([title, description]) => `
-                            <div class="tile">
-
-                                <strong>
-                                    ${escapeHTML(title)}
-                                </strong>
-
-                                <small>
-                                    ${escapeHTML(description)}
-                                </small>
-
-                            </div>
-                        `
-                    ).join("")}
+           ${modules.map(
+                ([title, description]) => `
+            
+                    <button
+                        type="button"
+                        class="tile"
+                        data-admin-module="${escapeHTML(title)}"
+                    >
+            
+                        <strong>
+                            ${escapeHTML(title)}
+                        </strong>
+            
+                        <small>
+                            ${escapeHTML(description)}
+                        </small>
+            
+                    </button>
+            
+                `
+            ).join("")}
 
                 </div>
             `
