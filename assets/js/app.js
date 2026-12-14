@@ -1946,6 +1946,417 @@ async function showAdminDashboard() {
 }
 
 /* =========================================================
+   MEKA V1.6
+   ADMINISTRATION DES TYPES D'ENGINS
+   ========================================================= */
+
+let editingEngineId = null;
+
+/* =========================================================
+   REQUÊTES ADMINISTRATEUR
+   ========================================================= */
+
+async function adminRequest(path, method, data = null) {
+
+    const valid = await verifyAdminSession();
+
+    if (!valid) {
+        throw new Error(
+            "Votre session a expiré. Reconnectez-vous."
+        );
+    }
+
+    const options = {
+        method,
+
+        headers: {
+            "Authorization":
+                "Bearer " + adminSessionToken,
+
+            "Content-Type": "application/json"
+        },
+
+        cache: "no-store"
+    };
+
+    if (data !== null) {
+        options.body = JSON.stringify(data);
+    }
+
+    const response = await fetch(
+        API_BASE + path,
+        options
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+        throw new Error(
+            result.error || "Opération impossible"
+        );
+    }
+
+    return result;
+}
+
+/* =========================================================
+   AFFICHAGE DU MODULE
+   ========================================================= */
+
+async function showAdminEngines() {
+
+    const valid = await verifyAdminSession();
+
+    if (!valid) {
+        openAdminLogin();
+        return;
+    }
+
+    editingEngineId = null;
+
+    const engines = await apiGet("/engines");
+
+    updateBreadcrumb([
+        ["Accueil", "#/"],
+        ["Espace administrateur", "#/admin"],
+        ["Types d'engins"]
+    ]);
+
+    contentArea.innerHTML = `
+
+        <h1>Gestion des types d'engins</h1>
+
+        <p class="muted">
+            Ajouter ou modifier les types RTG et STS.
+        </p>
+
+        ${createPanel(
+            "Types enregistrés",
+
+            engines.length
+
+                ? `
+                    <div class="list-container">
+
+                        ${engines.map(engine => `
+
+                            <article class="component">
+
+                                <h4>
+                                    ${escapeHTML(engine.name)}
+                                </h4>
+
+                                <p>
+                                    Catégorie :
+                                    ${escapeHTML(engine.category)}
+                                </p>
+
+                                <p>
+                                    Constructeur :
+                                    ${escapeHTML(
+                                        engine.manufacturer ||
+                                        "Non renseigné"
+                                    )}
+                                </p>
+
+                                <button
+                                    type="button"
+                                    class="admin-button"
+                                    data-edit-engine="${engine.id}"
+                                >
+                                    Modifier
+                                </button>
+
+                            </article>
+
+                        `).join("")}
+
+                    </div>
+                `
+
+                : emptyMessage(
+                    "Aucun type d'engin enregistré."
+                )
+        )}
+
+        ${createPanel(
+            "Ajouter ou modifier un type d'engin",
+
+            `
+                <form id="adminEngineForm">
+
+                    <label for="engineCategory">
+                        Catégorie *
+                    </label>
+
+                    <select
+                        id="engineCategory"
+                        required
+                    >
+                        <option value="RTG">RTG</option>
+                        <option value="STS">STS</option>
+                    </select>
+
+                    <label for="engineName">
+                        Nom *
+                    </label>
+
+                    <input
+                        id="engineName"
+                        type="text"
+                        maxlength="120"
+                        required
+                    >
+
+                    <label for="engineManufacturer">
+                        Constructeur
+                    </label>
+
+                    <input
+                        id="engineManufacturer"
+                        type="text"
+                        maxlength="150"
+                    >
+
+                    <label for="engineArrivalYear">
+                        Année d'arrivée
+                    </label>
+
+                    <input
+                        id="engineArrivalYear"
+                        type="number"
+                        min="1900"
+                        max="2200"
+                    >
+
+                    <label for="engineDescription">
+                        Description
+                    </label>
+
+                    <textarea
+                        id="engineDescription"
+                        rows="4"
+                        maxlength="5000"
+                    ></textarea>
+
+                    <div class="admin-login-actions">
+
+                        <button
+                            type="submit"
+                            id="saveEngineBtn"
+                            class="admin-button"
+                        >
+                            Enregistrer
+                        </button>
+
+                        <button
+                            type="button"
+                            id="cancelEngineBtn"
+                        >
+                            Annuler
+                        </button>
+
+                    </div>
+
+                    <p
+                        id="engineFormMessage"
+                        role="status"
+                        aria-live="polite"
+                    ></p>
+
+                </form>
+            `
+        )}
+
+    `;
+
+    /* =====================================
+       MODIFICATION D'UN ENGIN
+       ===================================== */
+
+    contentArea.querySelectorAll(
+        "[data-edit-engine]"
+    ).forEach(button => {
+
+        button.addEventListener("click", () => {
+
+            const id = Number(
+                button.dataset.editEngine
+            );
+
+            const engine = engines.find(
+                item => Number(item.id) === id
+            );
+
+            if (!engine) return;
+
+            editingEngineId = id;
+
+            document.getElementById(
+                "engineCategory"
+            ).value = engine.category;
+
+            document.getElementById(
+                "engineName"
+            ).value = engine.name;
+
+            document.getElementById(
+                "engineManufacturer"
+            ).value = engine.manufacturer || "";
+
+            document.getElementById(
+                "engineArrivalYear"
+            ).value = engine.arrival_year || "";
+
+            document.getElementById(
+                "engineDescription"
+            ).value = engine.description || "";
+
+            document.getElementById(
+                "saveEngineBtn"
+            ).textContent = "Enregistrer les modifications";
+
+            document.getElementById(
+                "adminEngineForm"
+            ).scrollIntoView({
+                behavior: "smooth",
+                block: "center"
+            });
+
+        });
+
+    });
+
+    /* =====================================
+       ENREGISTREMENT
+       ===================================== */
+
+    document.getElementById(
+        "adminEngineForm"
+    ).addEventListener(
+        "submit",
+        saveAdminEngine
+    );
+
+    /* =====================================
+       ANNULATION
+       ===================================== */
+
+    document.getElementById(
+        "cancelEngineBtn"
+    ).addEventListener("click", () => {
+
+        editingEngineId = null;
+
+        document.getElementById(
+            "adminEngineForm"
+        ).reset();
+
+        document.getElementById(
+            "saveEngineBtn"
+        ).textContent = "Enregistrer";
+
+    });
+
+}
+
+/* =========================================================
+   ENREGISTRER UN TYPE D'ENGIN
+   ========================================================= */
+
+async function saveAdminEngine(event) {
+
+    event.preventDefault();
+
+    const message = document.getElementById(
+        "engineFormMessage"
+    );
+
+    const button = document.getElementById(
+        "saveEngineBtn"
+    );
+
+    const arrivalValue = document.getElementById(
+        "engineArrivalYear"
+    ).value;
+
+    const data = {
+
+        category: document.getElementById(
+            "engineCategory"
+        ).value,
+
+        name: document.getElementById(
+            "engineName"
+        ).value.trim(),
+
+        manufacturer: document.getElementById(
+            "engineManufacturer"
+        ).value.trim(),
+
+        arrival_year: arrivalValue
+            ? Number(arrivalValue)
+            : null,
+
+        description: document.getElementById(
+            "engineDescription"
+        ).value.trim()
+
+    };
+
+    if (!data.name) {
+        message.textContent =
+            "Le nom est obligatoire.";
+        return;
+    }
+
+    button.disabled = true;
+    message.textContent = "Enregistrement...";
+
+    try {
+
+        const isEditing = editingEngineId !== null;
+
+        const path = isEditing
+            ? `/admin/engines/${editingEngineId}`
+            : "/admin/engines";
+
+        const method = isEditing
+            ? "PUT"
+            : "POST";
+
+        await adminRequest(
+            path,
+            method,
+            data
+        );
+
+        await showAdminEngines();
+
+        const confirmation = document.getElementById(
+            "engineFormMessage"
+        );
+
+        if (confirmation) {
+            confirmation.textContent = isEditing
+                ? "Modifications enregistrées."
+                : "Type d'engin ajouté avec succès.";
+
+            confirmation.style.color = "#247A35";
+        }
+
+    } catch (error) {
+
+        message.textContent = error.message;
+        message.style.color = "#B42318";
+
+        button.disabled = false;
+
+    }
+
+}
+
+/* =========================================================
    23. ROUTEUR PRINCIPAL
    ========================================================= */
 
