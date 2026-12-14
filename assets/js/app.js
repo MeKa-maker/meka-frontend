@@ -1,13 +1,16 @@
 /* =========================================================
    MEKA RTG & STS
-   FRONTEND V1.3
+   FRONTEND V1.5
    Cloudflare Pages + Worker + D1
+
+   Consultation libre
+   Administration avec session de 1 heure
    ========================================================= */
 
 "use strict";
 
 /* =========================================================
-   CONFIGURATION
+   1. CONFIGURATION
    ========================================================= */
 
 const API_BASE =
@@ -19,8 +22,28 @@ const contentArea =
 const breadcrumb =
     document.getElementById("breadcrumb");
 
+const adminModal =
+    document.getElementById("adminModal");
+
+const photoModal =
+    document.getElementById("photoModal");
+
+const ADMIN_DURATION = 3600 * 1000;
+
 /* =========================================================
-   UTILITAIRES
+   2. SESSION ADMINISTRATEUR
+   ========================================================= */
+
+let adminSessionToken = null;
+
+let adminSessionExpiresAt = null;
+
+let adminExpirationTimer = null;
+
+let adminActive = false;
+
+/* =========================================================
+   3. UTILITAIRES
    ========================================================= */
 
 function escapeHTML(value) {
@@ -64,7 +87,7 @@ async function apiGet(path, optional = false) {
         if (!response.ok) {
 
             throw new Error(
-                `Erreur API ${path} : ${response.status}`
+                `Erreur API : ${response.status}`
             );
 
         }
@@ -127,8 +150,11 @@ function createPanel(title, content) {
 
     return `
         <section class="panel">
+
             <h2>${escapeHTML(title)}</h2>
+
             ${content}
+
         </section>
     `;
 
@@ -145,6 +171,7 @@ function createGroup(
             class="detail-group"
             ${opened ? "open" : ""}
         >
+
             <summary>
                 ${escapeHTML(title)}
             </summary>
@@ -152,6 +179,7 @@ function createGroup(
             <div class="group-body">
                 ${content || emptyMessage()}
             </div>
+
         </details>
     `;
 
@@ -168,6 +196,7 @@ function createLink(
             href="${escapeHTML(href)}"
             class="tile"
         >
+
             <strong>
                 ${escapeHTML(title)}
             </strong>
@@ -177,6 +206,7 @@ function createLink(
                     ? `<small>${escapeHTML(subtitle)}</small>`
                     : ""
             }
+
         </a>
     `;
 
@@ -211,7 +241,7 @@ function updateBreadcrumb(items) {
 }
 
 /* =========================================================
-   ACCUEIL
+   4. ACCUEIL
    ========================================================= */
 
 function showHome() {
@@ -238,16 +268,26 @@ function showHome() {
                 href="#/category/RTG"
                 class="hero-card rtg"
             >
+
                 <strong>RTG</strong>
-                <span>Rubber Tyred Gantry</span>
+
+                <span>
+                    Rubber Tyred Gantry
+                </span>
+
             </a>
 
             <a
                 href="#/category/STS"
                 class="hero-card sts"
             >
+
                 <strong>STS</strong>
-                <span>Ship To Shore</span>
+
+                <span>
+                    Ship To Shore
+                </span>
+
             </a>
 
         </section>
@@ -256,7 +296,7 @@ function showHome() {
 }
 
 /* =========================================================
-   CATÉGORIES RTG / STS
+   5. CATÉGORIES RTG / STS
    ========================================================= */
 
 async function loadCategory(category) {
@@ -281,16 +321,19 @@ async function loadCategory(category) {
     ).join("");
 
     contentArea.innerHTML = createPanel(
+
         `Types d'engins ${category}`,
+
         filtered.length
             ? `<div class="grid">${cards}</div>`
             : emptyMessage()
+
     );
 
 }
 
 /* =========================================================
-   TYPE D'ENGIN
+   6. TYPE D'ENGIN
    ========================================================= */
 
 async function loadEngine(engineId) {
@@ -305,11 +348,16 @@ async function loadEngine(engineId) {
     );
 
     if (!engine) {
-        throw new Error("Type d'engin introuvable");
+
+        throw new Error(
+            "Type d'engin introuvable"
+        );
+
     }
 
     const engineFunctions = functions.filter(
-        item => Number(item.engine_type_id) === engineId
+        item =>
+            Number(item.engine_type_id) === engineId
     );
 
     const primary = engineFunctions.filter(
@@ -332,15 +380,19 @@ async function loadEngine(engineId) {
     function renderFunctions(items) {
 
         if (!items.length) {
+
             return emptyMessage();
+
         }
 
         return `
             <div class="grid">
+
                 ${items.map(item => createLink(
                     `#/function/${item.id}/engine/${engineId}`,
                     item.name
                 )).join("")}
+
             </div>
         `;
 
@@ -394,7 +446,7 @@ async function loadEngine(engineId) {
 }
 
 /* =========================================================
-   CHEMINS DES FICHIERS
+   7. CHEMINS DES FICHIERS
    ========================================================= */
 
 function getFilePath(path) {
@@ -403,16 +455,17 @@ function getFilePath(path) {
         typeof path !== "string" ||
         !path.trim()
     ) {
-        return null;
-    }
 
-    // Les fichiers sont servis par Cloudflare Pages.
-    // Les URL externes et les chemins parents sont refusés.
+        return null;
+
+    }
 
     if (
         /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(path)
     ) {
+
         return null;
+
     }
 
     const cleanPath = path.replace(/^\/+/, "");
@@ -427,7 +480,9 @@ function getFilePath(path) {
                 !segment
         )
     ) {
+
         return null;
+
     }
 
     return "/" + segments
@@ -437,13 +492,15 @@ function getFilePath(path) {
 }
 
 /* =========================================================
-   PHOTOS
+   8. PHOTOS
    ========================================================= */
 
 function renderPhotos(photos) {
 
     if (!photos || !photos.length) {
+
         return "";
+
     }
 
     const html = photos.map(photo => {
@@ -453,7 +510,9 @@ function renderPhotos(photos) {
         );
 
         if (!src) {
+
             return "";
+
         }
 
         const title =
@@ -469,6 +528,7 @@ function renderPhotos(photos) {
                 data-photo="${escapeHTML(src)}"
                 data-caption="${escapeHTML(title)}"
             >
+
                 <img
                     src="${escapeHTML(src)}"
                     alt="${escapeHTML(title)}"
@@ -478,6 +538,7 @@ function renderPhotos(photos) {
                 <span>
                     ${escapeHTML(title)}
                 </span>
+
             </button>
         `;
 
@@ -490,29 +551,36 @@ function renderPhotos(photos) {
 }
 
 /* =========================================================
-   DOCUMENTS PDF / EXCEL / POWERPOINT
+   9. DOCUMENTS
    ========================================================= */
 
 function getDocumentFormat(fileName) {
 
-    const name = String(fileName || "").toLowerCase();
+    const name =
+        String(fileName || "").toLowerCase();
 
     if (name.endsWith(".pdf")) {
+
         return "PDF";
+
     }
 
     if (
         name.endsWith(".xls") ||
         name.endsWith(".xlsx")
     ) {
+
         return "EXCEL";
+
     }
 
     if (
         name.endsWith(".ppt") ||
         name.endsWith(".pptx")
     ) {
+
         return "POWERPOINT";
+
     }
 
     return "AUTRE";
@@ -522,9 +590,11 @@ function getDocumentFormat(fileName) {
 function renderDocuments(documents) {
 
     if (!documents || !documents.length) {
+
         return emptyMessage(
             "Aucun document associé."
         );
+
     }
 
     return `
@@ -542,20 +612,20 @@ function renderDocuments(documents) {
                 );
 
                 if (!filePath) {
+
                     return `
                         <div class="component">
                             <strong>
                                 ${escapeHTML(document.title)}
                             </strong>
-                            <p class="muted">
-                                Fichier indisponible.
-                            </p>
+                            <p>Fichier indisponible.</p>
                         </div>
                     `;
+
                 }
 
                 return `
-                    <div class="component">
+                    <article class="component">
 
                         <h4>
                             ${escapeHTML(document.title)}
@@ -590,7 +660,7 @@ function renderDocuments(documents) {
                             Télécharger
                         </a>
 
-                    </div>
+                    </article>
                 `;
 
             }).join("")}
@@ -601,15 +671,17 @@ function renderDocuments(documents) {
 }
 
 /* =========================================================
-   OUTILLAGE
+   10. OUTILLAGE
    ========================================================= */
 
 function renderToolPills(tools) {
 
     if (!tools || !tools.length) {
+
         return emptyMessage(
             "Aucun outil renseigné."
         );
+
     }
 
     return tools.map(tool => {
@@ -633,7 +705,9 @@ function renderToolPills(tools) {
 function renderTools(tools) {
 
     if (!tools || !tools.length) {
+
         return "";
+
     }
 
     return `
@@ -651,7 +725,7 @@ function renderTools(tools) {
 }
 
 /* =========================================================
-   FICHE COMPOSANT
+   11. FICHE COMPOSANT
    ========================================================= */
 
 function renderComponent(
@@ -714,7 +788,9 @@ function renderComponentList(
 ) {
 
     if (!items || !items.length) {
+
         return emptyMessage();
+
     }
 
     return items.map(
@@ -729,7 +805,7 @@ function renderComponentList(
 }
 
 /* =========================================================
-   OUTILLAGE MOTEUR ET COMPARTIMENTS
+   12. OUTILLAGE MOTEUR
    ========================================================= */
 
 function renderMotorTooling(
@@ -768,7 +844,9 @@ function renderMotorTooling(
                     .toLowerCase();
 
             if (!uniqueTools.has(key)) {
+
                 uniqueTools.set(key, tool);
+
             }
 
         }
@@ -830,7 +908,7 @@ function renderMotorTooling(
 }
 
 /* =========================================================
-   FONCTION PRINCIPALE
+   13. FONCTION PRINCIPALE
    ========================================================= */
 
 async function loadPrimaryFunction(
@@ -1037,7 +1115,7 @@ async function loadPrimaryFunction(
 }
 
 /* =========================================================
-   FONCTION SUPPORT
+   14. FONCTION SUPPORT
    ========================================================= */
 
 async function loadSupportFunction(
@@ -1128,7 +1206,7 @@ async function loadSupportFunction(
 }
 
 /* =========================================================
-   SÉLECTION D'UNE FONCTION
+   15. SÉLECTION D'UNE FONCTION
    ========================================================= */
 
 async function loadFunction(
@@ -1150,16 +1228,20 @@ async function loadFunction(
     );
 
     if (!engine || !selectedFunction) {
+
         throw new Error("Fonction introuvable");
+
     }
 
     if (
         Number(selectedFunction.engine_type_id) !==
         engineId
     ) {
+
         throw new Error(
             "Cette fonction n'appartient pas à cet engin"
         );
+
     }
 
     updateBreadcrumb([
@@ -1196,7 +1278,7 @@ async function loadFunction(
 }
 
 /* =========================================================
-   RECHERCHE
+   16. RECHERCHE
    ========================================================= */
 
 async function searchMEKA(query) {
@@ -1259,7 +1341,9 @@ async function searchMEKA(query) {
             );
 
             if (!engine) {
+
                 return "";
+
             }
 
             return createLink(
@@ -1287,7 +1371,582 @@ async function searchMEKA(query) {
 }
 
 /* =========================================================
-   ROUTEUR
+   17. AUTHENTIFICATION ADMINISTRATEUR
+   ========================================================= */
+
+function clearAdminSession() {
+
+    adminSessionToken = null;
+
+    adminSessionExpiresAt = null;
+
+    adminActive = false;
+
+    if (adminExpirationTimer) {
+
+        clearTimeout(adminExpirationTimer);
+
+        adminExpirationTimer = null;
+
+    }
+
+}
+
+function adminSessionIsExpired() {
+
+    if (!adminSessionExpiresAt) {
+
+        return true;
+
+    }
+
+    return Date.now() >=
+        Date.parse(adminSessionExpiresAt);
+
+}
+
+async function verifyAdminSession() {
+
+    if (
+        !adminSessionToken ||
+        adminSessionIsExpired()
+    ) {
+
+        clearAdminSession();
+
+        return false;
+
+    }
+
+    try {
+
+        const response = await fetch(
+            API_BASE + "/admin/session",
+            {
+                method: "GET",
+
+                headers: {
+                    "Authorization":
+                        "Bearer " + adminSessionToken
+                },
+
+                cache: "no-store"
+            }
+        );
+
+        const result = await response.json();
+
+        if (
+            !response.ok ||
+            !result.authenticated
+        ) {
+
+            clearAdminSession();
+
+            return false;
+
+        }
+
+        adminSessionExpiresAt =
+            result.expires_at;
+
+        return true;
+
+    } catch (error) {
+
+        console.error(
+            "MEKA : vérification de session impossible",
+            error
+        );
+
+        return false;
+
+    }
+
+}
+
+/* =========================================================
+   18. EXPIRATION DE SESSION
+   ========================================================= */
+
+function scheduleAdminExpiration() {
+
+    if (adminExpirationTimer) {
+
+        clearTimeout(adminExpirationTimer);
+
+    }
+
+    const remaining =
+        Date.parse(adminSessionExpiresAt) -
+        Date.now();
+
+    if (
+        !Number.isFinite(remaining) ||
+        remaining <= 0
+    ) {
+
+        handleAdminExpiration();
+
+        return;
+
+    }
+
+    adminExpirationTimer = setTimeout(
+        handleAdminExpiration,
+        Math.min(remaining, ADMIN_DURATION)
+    );
+
+}
+
+function handleAdminExpiration() {
+
+    clearAdminSession();
+
+    if (
+        window.location.hash === "#/admin"
+    ) {
+
+        window.location.hash = "#/";
+
+    }
+
+    alert(
+        "Votre session administrateur a expiré. " +
+        "Veuillez vous reconnecter."
+    );
+
+}
+
+/* =========================================================
+   19. FORMULAIRE DE CONNEXION
+   ========================================================= */
+
+function openAdminLogin() {
+
+    if (!adminModal) {
+
+        console.error(
+            "Fenêtre administrateur introuvable"
+        );
+
+        return;
+
+    }
+
+    adminModal.innerHTML = `
+
+        <div class="admin-login">
+
+            <h2>
+                Espace administrateur
+            </h2>
+
+            <p>
+                Saisissez votre mot de passe
+                pour accéder à l'administration.
+            </p>
+
+            <form id="adminLoginForm">
+
+                <label for="adminPassword">
+                    Mot de passe
+                </label>
+
+                <input
+                    type="password"
+                    id="adminPassword"
+                    autocomplete="current-password"
+                    required
+                    maxlength="256"
+                >
+
+                <div class="admin-login-actions">
+
+                    <button
+                        type="submit"
+                        id="adminLoginSubmit"
+                    >
+                        Se connecter
+                    </button>
+
+                    <button
+                        type="button"
+                        id="adminLoginCancel"
+                    >
+                        Annuler
+                    </button>
+
+                </div>
+
+                <p
+                    id="adminLoginMessage"
+                    role="status"
+                    aria-live="polite"
+                ></p>
+
+            </form>
+
+        </div>
+    `;
+
+    adminModal.showModal();
+
+    document.getElementById("adminLoginCancel")
+        .addEventListener("click", () => {
+
+            adminModal.close();
+
+        });
+
+    document.getElementById("adminLoginForm")
+        .addEventListener(
+            "submit",
+            handleAdminLogin
+        );
+
+    document.getElementById("adminPassword")
+        .focus();
+
+}
+
+/* =========================================================
+   20. CONNEXION ADMINISTRATEUR
+   ========================================================= */
+
+async function handleAdminLogin(event) {
+
+    event.preventDefault();
+
+    const passwordInput =
+        document.getElementById("adminPassword");
+
+    const message =
+        document.getElementById("adminLoginMessage");
+
+    const submitButton =
+        document.getElementById("adminLoginSubmit");
+
+    const password = passwordInput.value;
+
+    if (!password) {
+
+        message.textContent =
+            "Veuillez saisir votre mot de passe.";
+
+        return;
+
+    }
+
+    submitButton.disabled = true;
+
+    submitButton.textContent =
+        "Connexion en cours...";
+
+    message.textContent = "";
+
+    try {
+
+        const response = await fetch(
+            API_BASE + "/admin/login",
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+                    password
+                }),
+
+                cache: "no-store"
+            }
+        );
+
+        const result = await response.json();
+
+        if (
+            !response.ok ||
+            !result.success
+        ) {
+
+            throw new Error(
+                result.error ||
+                "Connexion impossible"
+            );
+
+        }
+
+        if (
+            typeof result.token !== "string" ||
+            !result.expires_at
+        ) {
+
+            throw new Error(
+                "Réponse de session invalide"
+            );
+
+        }
+
+        adminSessionToken = result.token;
+
+        adminSessionExpiresAt =
+            result.expires_at;
+
+        passwordInput.value = "";
+
+        const valid =
+            await verifyAdminSession();
+
+        if (!valid) {
+
+            throw new Error(
+                "La session n'a pas pu être vérifiée"
+            );
+
+        }
+
+        scheduleAdminExpiration();
+
+        adminModal.close();
+
+        window.location.hash = "#/admin";
+
+        if (
+            window.location.hash === "#/admin"
+        ) {
+
+            renderRoute();
+
+        }
+
+    } catch (error) {
+
+        clearAdminSession();
+
+        message.textContent =
+            error.message;
+
+        message.style.color = "#B42318";
+
+        submitButton.disabled = false;
+
+        submitButton.textContent =
+            "Se connecter";
+
+        passwordInput.value = "";
+
+    }
+
+}
+
+/* =========================================================
+   21. DÉCONNEXION ADMINISTRATEUR
+   ========================================================= */
+
+async function logoutAdmin() {
+
+    const token = adminSessionToken;
+
+    if (!token) {
+
+        clearAdminSession();
+
+        window.location.hash = "#/";
+
+        return;
+
+    }
+
+    try {
+
+        const response = await fetch(
+            API_BASE + "/admin/logout",
+            {
+                method: "POST",
+
+                headers: {
+                    "Authorization":
+                        "Bearer " + token
+                },
+
+                cache: "no-store"
+            }
+        );
+
+        if (!response.ok) {
+
+            throw new Error(
+                "Déconnexion non confirmée"
+            );
+
+        }
+
+        clearAdminSession();
+
+        window.location.hash = "#/";
+
+        showHome();
+
+        alert(
+            "Vous êtes déconnecté de MEKA."
+        );
+
+    } catch (error) {
+
+        console.error(
+            "MEKA : erreur de déconnexion",
+            error
+        );
+
+        alert(
+            "La déconnexion n'a pas été confirmée. " +
+            "Veuillez réessayer."
+        );
+
+    }
+
+}
+
+/* =========================================================
+   22. TABLEAU DE BORD ADMINISTRATEUR
+   ========================================================= */
+
+async function showAdminDashboard() {
+
+    const valid =
+        await verifyAdminSession();
+
+    if (!valid) {
+
+        window.location.hash = "#/";
+
+        openAdminLogin();
+
+        return;
+
+    }
+
+    adminActive = true;
+
+    updateBreadcrumb([
+        ["Accueil", "#/"],
+        ["Espace administrateur"]
+    ]);
+
+    const modules = [
+
+        [
+            "Types d'engins",
+            "Gestion des RTG et STS"
+        ],
+
+        [
+            "Fonctions",
+            "Fonctions principales et support"
+        ],
+
+        [
+            "Moteurs et composants",
+            "Moteurs, codeurs, capteurs et limit switch"
+        ],
+
+        [
+            "Équipements support",
+            "PLC, variateurs, cartes et autres équipements"
+        ],
+
+        [
+            "Photos et documents",
+            "Gestion des images et fichiers techniques"
+        ],
+
+        [
+            "Formations",
+            "Gestion des formations"
+        ],
+
+        [
+            "Journal d'activité",
+            "Historique des opérations administrateur"
+        ]
+
+    ];
+
+    contentArea.innerHTML = `
+
+        <h1>
+            Espace administrateur
+        </h1>
+
+        <p class="muted">
+            Session active pendant 1 heure maximum.
+        </p>
+
+        ${createPanel(
+            "Tableau de bord",
+
+            `
+                <div class="grid">
+
+                    ${modules.map(
+                        ([title, description]) => `
+                            <div class="tile">
+
+                                <strong>
+                                    ${escapeHTML(title)}
+                                </strong>
+
+                                <small>
+                                    ${escapeHTML(description)}
+                                </small>
+
+                            </div>
+                        `
+                    ).join("")}
+
+                </div>
+            `
+        )}
+
+        ${createPanel(
+            "Sécurité",
+
+            `
+                <p>
+                    Vous êtes connecté en tant
+                    qu'administrateur.
+                </p>
+
+                <p class="muted">
+                    Les formulaires d'ajout,
+                    de modification et de suppression
+                    seront activés progressivement.
+                </p>
+
+                <button
+                    type="button"
+                    id="adminLogoutBtn"
+                    class="admin-button"
+                >
+                    Déconnexion
+                </button>
+            `
+        )}
+
+    `;
+
+    document.getElementById("adminLogoutBtn")
+        ?.addEventListener(
+            "click",
+            logoutAdmin
+        );
+
+}
+
+/* =========================================================
+   23. ROUTEUR PRINCIPAL
    ========================================================= */
 
 async function renderRoute() {
@@ -1312,10 +1971,17 @@ async function renderRoute() {
 
     try {
 
+        /* ACCUEIL */
+
         if (!parts[0]) {
+
             showHome();
+
             return;
+
         }
+
+        /* CATÉGORIES */
 
         if (
             parts[0] === "category" &&
@@ -1323,9 +1989,12 @@ async function renderRoute() {
         ) {
 
             await loadCategory(parts[1]);
+
             return;
 
         }
+
+        /* TYPE D'ENGIN */
 
         if (
             parts[0] === "engine" &&
@@ -1339,6 +2008,8 @@ async function renderRoute() {
             return;
 
         }
+
+        /* FONCTION */
 
         if (
             parts[0] === "function" &&
@@ -1356,6 +2027,20 @@ async function renderRoute() {
 
         }
 
+        /* ADMINISTRATION */
+
+        if (
+            parts[0] === "admin"
+        ) {
+
+            await showAdminDashboard();
+
+            return;
+
+        }
+
+        /* RECHERCHE */
+
         if (
             parts[0] === "search" &&
             parts[1]
@@ -1368,6 +2053,8 @@ async function renderRoute() {
             return;
 
         }
+
+        /* MODULES DE CONSULTATION */
 
         const modules = {
 
@@ -1408,11 +2095,16 @@ async function renderRoute() {
 
         }
 
-        throw new Error("Écran introuvable");
+        throw new Error(
+            "Écran introuvable"
+        );
 
     } catch (error) {
 
-        console.error("MEKA :", error);
+        console.error(
+            "MEKA :",
+            error
+        );
 
         contentArea.innerHTML = `
             <section class="panel">
@@ -1435,7 +2127,38 @@ async function renderRoute() {
 }
 
 /* =========================================================
-   BARRE DE RECHERCHE
+   24. BOUTON ADMIN
+   ========================================================= */
+
+document.getElementById("adminBtn")
+    ?.addEventListener("click", async () => {
+
+        if (
+            adminSessionToken &&
+            !adminSessionIsExpired()
+        ) {
+
+            const valid =
+                await verifyAdminSession();
+
+            if (valid) {
+
+                window.location.hash = "#/admin";
+
+                await showAdminDashboard();
+
+                return;
+
+            }
+
+        }
+
+        openAdminLogin();
+
+    });
+
+/* =========================================================
+   25. BARRE DE RECHERCHE
    ========================================================= */
 
 document.getElementById("searchForm")
@@ -1459,20 +2182,7 @@ document.getElementById("searchForm")
     });
 
 /* =========================================================
-   ADMINISTRATION
-   ========================================================= */
-
-document.getElementById("adminBtn")
-    ?.addEventListener("click", () => {
-
-        document
-            .getElementById("adminModal")
-            ?.showModal();
-
-    });
-
-/* =========================================================
-   AGRANDISSEMENT DES PHOTOS
+   26. AGRANDISSEMENT DES PHOTOS
    ========================================================= */
 
 document.addEventListener(
@@ -1484,11 +2194,10 @@ document.addEventListener(
         );
 
         if (!button) {
-            return;
-        }
 
-        const modal =
-            document.getElementById("photoModal");
+            return;
+
+        }
 
         const image =
             document.getElementById("largePhoto");
@@ -1496,8 +2205,14 @@ document.addEventListener(
         const caption =
             document.getElementById("photoCaption");
 
-        if (!modal || !image || !caption) {
+        if (
+            !photoModal ||
+            !image ||
+            !caption
+        ) {
+
             return;
+
         }
 
         image.src =
@@ -1510,13 +2225,13 @@ document.addEventListener(
         caption.textContent =
             button.dataset.caption || "";
 
-        modal.showModal();
+        photoModal.showModal();
 
     }
 );
 
 /* =========================================================
-   NAVIGATION
+   27. NAVIGATION
    ========================================================= */
 
 window.addEventListener(
@@ -1525,7 +2240,7 @@ window.addEventListener(
 );
 
 /* =========================================================
-   DÉMARRAGE
+   28. DÉMARRAGE
    ========================================================= */
 
 renderRoute();
