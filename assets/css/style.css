@@ -1,103 +1,1779 @@
-/* ==========================================
-   MEKA ADMIN - FORMULAIRES
-   ========================================== */
+/* =========================================================
+   MEKA RTG & STS
+   FRONTEND V1.6 PREMIUM
+   CHARTE GRAPHIQUE MEKA
+   ========================================================= */
 
-#adminEngineForm {
+
+/* =========================================================
+   1. VARIABLES ET COULEURS
+   ========================================================= */
+
+:root {
+
+    --meka-blue-night: #021A20;
+    --meka-blue-petrol: #062E35;
+    --meka-turquoise: #00B8B0;
+    --meka-green: #55B947;
+    --meka-ivory: #F5F2E9;
+    --meka-grey: #A9BBBB;
+    --meka-white: #FFFFFF;
+
+    --meka-text: #021A20;
+    --meka-muted: #526A6A;
+    --meka-border: #D7E2DF;
+
+    --meka-success: #247A35;
+    --meka-error: #B42318;
+
+    --meka-light-turquoise: #EAF5F2;
+    --meka-hover: #D8F4F0;
+
+    --meka-shadow:
+        0 4px 18px rgba(2, 26, 32, 0.08);
+
+    --meka-shadow-hover:
+        0 12px 30px rgba(2, 26, 32, 0.18);
+
+    --header-height: 82px;
+    --sidebar-width: 230px;
+
+    --border-radius: 16px;
+    --border-radius-small: 10px;
+
+}
+
+
+/* =========================================================
+   2. RESET
+   ========================================================= */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+
+    min-height: 100vh;
+
+    font-family:
+        "Segoe UI",
+        Arial,
+        sans-serif;
+
+    background: var(--meka-ivory);
+
+    color: var(--meka-text);
+
+    line-height: 1.6;
+
+}
+
+button,
+input,
+select,
+textarea {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+a {
+    text-decoration: none;
+}
+
+img {
+    max-width: 100%;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+
+    outline: 3px solid var(--meka-green);
+    outline-offset: 3px;
+
+}
+
+
+/* =========================================================
+   3. APPLICATION
+   ========================================================= */
+
+.app {
+    width: 100%;
+    min-height: 100vh;
+}
+
+
+/* =========================================================
+   4. HEADER
+   ========================================================= */
+
+.header {
+
+    min-height: var(--header-height);
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 20px;
+
+    padding: 12px 24px;
+
+    background: linear-gradient(
+        90deg,
+        var(--meka-blue-night),
+        var(--meka-blue-petrol)
+    );
+
+    border-bottom:
+        3px solid var(--meka-turquoise);
+
+    box-shadow:
+        0 3px 12px rgba(0, 0, 0, 0.15);
+
+}
+
+
+/* =========================================================
+   5. LOGOS
+   ========================================================= */
+
+.header-logo {
+
+    display: flex;
+    align-items: center;
+
+    flex-shrink: 0;
+
+}
+
+.logo-meka {
+
+    display: block;
+
+    height: 52px;
+    width: auto;
+
+    max-width: 180px;
+
+    object-fit: contain;
+
+}
+
+.logo-cit {
+
+    height: 44px;
+    width: auto;
+
+    max-width: 130px;
+
+    object-fit: contain;
+
+    flex-shrink: 0;
+
+}
+
+.mk-icon {
+
+    display: block;
+
+    width: 52px;
+    height: 52px;
+
+    object-fit: contain;
+
+    margin: 0 auto 25px;
+
+}
+
+
+/* =========================================================
+   6. BARRE DE RECHERCHE
+   ========================================================= */
+
+.search-form {
+
+    display: flex;
+    align-items: center;
+
+    gap: 8px;
+
+    flex: 1;
+
+    max-width: 650px;
+
+    margin: 0 auto;
+
+}
+
+#searchInput {
+
+    width: 100%;
+    min-width: 0;
+
+    padding: 12px 16px;
+
+    border: 1px solid transparent;
+    border-radius: 10px;
+
+    background: var(--meka-white);
+
+    color: var(--meka-text);
+
+    font-size: 14px;
+
+}
+
+#searchInput:focus {
+    border-color: var(--meka-turquoise);
+}
+
+.search-button {
+
+    padding: 12px 17px;
+
+    border: none;
+    border-radius: 10px;
+
+    background: var(--meka-turquoise);
+
+    color: var(--meka-blue-night);
+
+    font-weight: 700;
+
+    transition:
+        background 0.2s ease,
+        transform 0.2s ease;
+
+}
+
+.search-button:hover {
+
+    background: var(--meka-green);
+
+    transform: translateY(-2px);
+
+}
+
+
+/* =========================================================
+   7. BOUTON ADMIN
+   ========================================================= */
+
+.admin-button {
+
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    gap: 8px;
+
+    padding: 12px 18px;
+
+    border: none;
+    border-radius: 10px;
+
+    background: var(--meka-turquoise);
+
+    color: var(--meka-blue-night);
+
+    font-weight: 700;
+
+    white-space: nowrap;
+
+    transition:
+        background 0.2s ease,
+        transform 0.2s ease;
+
+}
+
+.admin-button:hover {
+
+    background: var(--meka-green);
+
+    transform: translateY(-2px);
+
+}
+
+.admin-button:disabled {
+
+    opacity: 0.6;
+    cursor: wait;
+
+    transform: none;
+
+}
+
+
+/* =========================================================
+   8. STRUCTURE PRINCIPALE
+   ========================================================= */
+
+.layout {
+
+    display: flex;
+
+    min-height:
+        calc(100vh - var(--header-height));
+
+}
+
+
+/* =========================================================
+   9. MENU LATÉRAL
+   ========================================================= */
+
+.sidebar {
+
+    width: var(--sidebar-width);
+
+    flex-shrink: 0;
+
+    padding: 25px 16px;
+
+    background: var(--meka-white);
+
+    border-right:
+        1px solid var(--meka-border);
+
+}
+
+.sidebar-logo {
+
+    display: flex;
+
+    justify-content: center;
+    align-items: center;
+
+    margin-bottom: 25px;
+
+}
+
+.sidebar nav {
+
     display: flex;
     flex-direction: column;
+
+    gap: 10px;
+
+}
+
+.sidebar-item {
+
+    display: block;
+
+    padding: 13px 16px;
+
+    border-radius: 10px;
+
+    background: var(--meka-ivory);
+
+    color: var(--meka-blue-petrol);
+
+    font-size: 15px;
+    font-weight: 600;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        transform 0.2s ease;
+
+}
+
+.sidebar-item:hover {
+
+    background: var(--meka-hover);
+
+    color: var(--meka-blue-night);
+
+    transform: translateX(3px);
+
+}
+
+
+/* =========================================================
+   10. ZONE PRINCIPALE
+   ========================================================= */
+
+.main-content {
+
+    flex: 1;
+
+    min-width: 0;
+
+    width: 100%;
+
+    padding: 30px;
+
+    margin: 0 auto;
+
+    background: linear-gradient(
+        145deg,
+        #F5F2E9 0%,
+        #EDF3EF 100%
+    );
+
+}
+
+
+/* =========================================================
+   11. TITRES ET TEXTES
+   ========================================================= */
+
+h1 {
+
+    font-size: clamp(
+        25px,
+        3vw,
+        38px
+    );
+
+    color: var(--meka-blue-petrol);
+
+    margin-bottom: 12px;
+
+    line-height: 1.25;
+
+}
+
+h2 {
+
+    font-size: 23px;
+
+    color: var(--meka-blue-petrol);
+
+    margin-bottom: 16px;
+
+}
+
+h3 {
+
+    font-size: 19px;
+
+    color: var(--meka-blue-petrol);
+
+    margin-bottom: 12px;
+
+}
+
+h4 {
+
+    font-size: 16px;
+
+    color: var(--meka-blue-petrol);
+
+    margin-bottom: 8px;
+
+}
+
+p {
+    margin-bottom: 12px;
+}
+
+.muted {
+    color: var(--meka-muted);
+}
+
+
+/* =========================================================
+   12. FIL D'ARIANE
+   ========================================================= */
+
+.breadcrumb {
+
+    display: flex;
+    align-items: center;
+
+    flex-wrap: wrap;
+
+    gap: 9px;
+
+    margin-bottom: 24px;
+
+    font-size: 14px;
+
+    color: var(--meka-blue-petrol);
+
+}
+
+.breadcrumb a {
+
+    color: var(--meka-blue-petrol);
+
+    font-weight: 600;
+
+}
+
+.breadcrumb a:hover {
+
+    color: #007E79;
+
+    text-decoration: underline;
+
+}
+
+.breadcrumb span {
+    color: var(--meka-muted);
+}
+
+
+/* =========================================================
+   13. ACCUEIL
+   ========================================================= */
+
+.hero {
+
+    text-align: center;
+
+    margin: 10px 0 25px;
+
+}
+
+.hero h1 {
+
+    font-size: clamp(
+        30px,
+        4vw,
+        46px
+    );
+
+    margin-bottom: 8px;
+
+}
+
+.hero p {
+    font-size: 16px;
+}
+
+
+/* =========================================================
+   14. GRILLE DES CARTES RTG / STS
+   ========================================================= */
+
+.home-grid {
+
+    display: grid;
+
+    grid-template-columns:
+        repeat(2, minmax(0, 1fr));
+
+    gap: 18px;
+
+    width: 100%;
+
+    max-width: none;
+
+    margin: 15px auto 0;
+
+    align-items: stretch;
+
+}
+
+
+/* =========================================================
+   15. GRANDES CARTES PHOTOGRAPHIQUES
+   ========================================================= */
+
+.hero-card {
+
+    position: relative;
+
+    display: flex;
+
+    flex-direction: column;
+
+    justify-content: flex-end;
+    align-items: flex-start;
+
+    width: 100%;
+
+    min-height: 600px;
+
+    height: clamp(
+        600px,
+        67vh,
+        760px
+    );
+
+    padding: 35px;
+
+    overflow: hidden;
+
+    border-radius: 16px;
+
+    color: var(--meka-white);
+
+    text-align: left;
+
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+
+    box-shadow:
+        0 8px 25px rgba(2, 26, 32, 0.15);
+
+    transition:
+        transform 0.3s ease,
+        box-shadow 0.3s ease;
+
+}
+
+.hero-card.rtg {
+
+    background-image:
+
+        linear-gradient(
+            180deg,
+            rgba(2, 26, 32, 0.04) 0%,
+            rgba(2, 26, 32, 0.15) 45%,
+            rgba(2, 26, 32, 0.85) 100%
+        ),
+
+        url("/assets/images/rtg-card.jpg");
+
+}
+
+.hero-card.sts {
+
+    background-image:
+
+        linear-gradient(
+            180deg,
+            rgba(2, 26, 32, 0.04) 0%,
+            rgba(2, 26, 32, 0.15) 45%,
+            rgba(2, 26, 32, 0.85) 100%
+        ),
+
+        url("/assets/images/sts-card.jpg");
+
+}
+
+.hero-card strong {
+
+    position: relative;
+
+    z-index: 2;
+
+    font-size: clamp(
+        48px,
+        5vw,
+        76px
+    );
+
+    font-weight: 800;
+
+    line-height: 1;
+
+    color: var(--meka-white);
+
+    text-shadow:
+        0 3px 12px rgba(0, 0, 0, 0.5);
+
+}
+
+.hero-card span {
+
+    position: relative;
+
+    z-index: 2;
+
+    font-size: 18px;
+    font-weight: 600;
+
+    color: var(--meka-white);
+
+    margin-top: 12px;
+
+    text-shadow:
+        0 2px 8px rgba(0, 0, 0, 0.5);
+
+}
+
+.hero-card:hover {
+
+    transform: translateY(-5px);
+
+    box-shadow:
+        0 18px 40px rgba(2, 26, 32, 0.25);
+
+}
+
+
+/* =========================================================
+   16. PANNEAUX
+   ========================================================= */
+
+.panel {
+
+    background: var(--meka-white);
+
+    border:
+        1px solid var(--meka-border);
+
+    border-radius: var(--border-radius);
+
+    padding: 25px;
+
+    margin-bottom: 20px;
+
+    box-shadow: var(--meka-shadow);
+
+}
+
+.panel h2 {
+
+    padding-bottom: 12px;
+
+    border-bottom:
+        2px solid var(--meka-ivory);
+
+}
+
+
+/* =========================================================
+   17. GRILLES
+   ========================================================= */
+
+.grid {
+
+    display: grid;
+
+    grid-template-columns:
+        repeat(
+            auto-fit,
+            minmax(220px, 1fr)
+        );
+
+    gap: 15px;
+
+}
+
+
+/* =========================================================
+   18. CARTES DE NAVIGATION
+   ========================================================= */
+
+.tile {
+
+    display: block;
+
+    background: var(--meka-white);
+
+    border:
+        1px solid var(--meka-border);
+
+    border-left:
+        5px solid var(--meka-turquoise);
+
+    border-radius: 12px;
+
+    padding: 18px;
+
+    color: var(--meka-blue-night);
+
+    box-shadow:
+        0 2px 8px rgba(2, 26, 32, 0.05);
+
+    transition:
+        background 0.2s ease,
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
+
+}
+
+.tile:hover {
+
+    background: #ECFAF8;
+
+    transform: translateY(-3px);
+
+    box-shadow: var(--meka-shadow);
+
+}
+
+.tile strong {
+
+    display: block;
+
+    font-size: 16px;
+
+}
+
+.tile small {
+
+    display: block;
+
+    margin-top: 8px;
+
+    color: var(--meka-muted);
+
+    font-size: 13px;
+
+}
+
+
+/* =========================================================
+   19. SECTIONS DÉPLIABLES
+   ========================================================= */
+
+.detail-group {
+
+    background: var(--meka-white);
+
+    border:
+        1px solid var(--meka-border);
+
+    border-radius: 13px;
+
+    margin: 15px 0;
+
+    overflow: hidden;
+
+}
+
+.detail-group > summary {
+
+    padding: 18px 20px;
+
+    background: var(--meka-light-turquoise);
+
+    color: var(--meka-blue-petrol);
+
+    font-weight: 700;
+
+    cursor: pointer;
+
+    list-style-position: inside;
+
+    transition: background 0.2s ease;
+
+}
+
+.detail-group > summary:hover {
+    background: var(--meka-hover);
+}
+
+.detail-group[open] > summary {
+
+    border-bottom:
+        1px solid var(--meka-border);
+
+}
+
+.group-body {
+    padding: 18px;
+}
+
+
+/* =========================================================
+   20. FICHES COMPOSANTS
+   ========================================================= */
+
+.component {
+
+    background: var(--meka-white);
+
+    border:
+        1px solid var(--meka-border);
+
+    border-radius: 12px;
+
+    padding: 18px;
+
+    margin: 14px 0;
+
+}
+
+.component h4 {
+
+    font-size: 17px;
+
+    font-weight: 700;
+
+}
+
+.component p {
+
+    font-size: 14px;
+
+    color: var(--meka-muted);
+
+}
+
+
+/* =========================================================
+   21. PHOTOS
+   ========================================================= */
+
+.photos {
+
+    display: flex;
+
+    flex-wrap: wrap;
+
     gap: 12px;
+
+    margin: 15px 0;
+
+}
+
+.photo-button {
+
+    display: flex;
+
+    flex-direction: column;
+
+    width: 170px;
+
+    max-width: 100%;
+
+    padding: 0;
+
+    background: var(--meka-white);
+
+    border:
+        1px solid var(--meka-border);
+
+    border-radius: 11px;
+
+    overflow: hidden;
+
+    text-align: left;
+
+    transition:
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
+
+}
+
+.photo-button:hover {
+
+    transform: translateY(-3px);
+
+    box-shadow: var(--meka-shadow-hover);
+
+}
+
+.photo-button img {
+
+    width: 100%;
+    height: 125px;
+
+    object-fit: cover;
+
+    display: block;
+
+    background: #EAF0EE;
+
+}
+
+.photo-button span {
+
+    display: block;
+
+    padding: 9px;
+
+    font-size: 12px;
+
+    color: var(--meka-blue-petrol);
+
+    font-weight: 600;
+
+}
+
+
+/* =========================================================
+   22. OUTILLAGE
+   ========================================================= */
+
+.tool-list {
+    margin-top: 16px;
+}
+
+.tool-list h4 {
+    margin-bottom: 10px;
+}
+
+.pill {
+
+    display: inline-block;
+
+    background: #DFF5EE;
+
+    color: var(--meka-blue-petrol);
+
+    border-radius: 30px;
+
+    padding: 6px 12px;
+
+    margin: 4px 5px 4px 0;
+
+    font-size: 12px;
+    font-weight: 600;
+
+}
+
+
+/* =========================================================
+   23. MESSAGES
+   ========================================================= */
+
+.empty {
+
+    padding: 15px;
+
+    color: var(--meka-muted);
+
+    font-style: italic;
+
+    background: #F8FAF9;
+
+    border-radius: 10px;
+
+}
+
+.error {
+
+    color: var(--meka-error);
+
+    background: #FFF1F1;
+
+    border:
+        1px solid #F2C5C5;
+
+    padding: 16px;
+
+    border-radius: 12px;
+
+}
+
+
+/* =========================================================
+   24. FENÊTRES MODALES
+   ========================================================= */
+
+dialog {
+
+    border: none;
+
+    border-radius: 16px;
+
+    padding: 28px;
+
+    max-width: min(92vw, 650px);
+
+    box-shadow:
+        0 18px 55px rgba(0, 0, 0, 0.28);
+
+    color: var(--meka-blue-night);
+
+}
+
+dialog::backdrop {
+
+    background:
+        rgba(2, 26, 32, 0.68);
+
+}
+
+dialog h2 {
+    margin-bottom: 16px;
+}
+
+dialog button {
+
+    background: var(--meka-blue-petrol);
+
+    color: var(--meka-white);
+
+    border: none;
+
+    border-radius: 9px;
+
+    padding: 11px 18px;
+
+    font-weight: 600;
+
+    margin-top: 12px;
+
+}
+
+dialog button:hover {
+    background: #007F83;
+}
+
+
+/* =========================================================
+   25. AGRANDISSEMENT DES PHOTOS
+   ========================================================= */
+
+.photo-modal {
+
+    width: min(95vw, 900px);
+
+    max-width: 900px;
+
+}
+
+.photo-modal img {
+
+    display: block;
+
+    max-width: 100%;
+    max-height: 70vh;
+
+    width: auto;
+    height: auto;
+
+    object-fit: contain;
+
+    margin: 15px auto;
+
+}
+
+.photo-modal p {
+
+    text-align: center;
+
+    color: var(--meka-muted);
+
+}
+
+
+/* =========================================================
+   26. CONNEXION ADMINISTRATEUR
+   ========================================================= */
+
+.admin-login {
+
+    width: min(400px, 100%);
+
+}
+
+.admin-login h2 {
+
+    color: var(--meka-blue-petrol);
+
+    margin-bottom: 12px;
+
+}
+
+.admin-login p {
+    margin-bottom: 20px;
+}
+
+.admin-login form {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 12px;
+
+}
+
+.admin-login label {
+
+    font-weight: 600;
+
+    color: var(--meka-blue-petrol);
+
+}
+
+.admin-login input {
+
+    width: 100%;
+
+    padding: 13px;
+
+    border:
+        1px solid var(--meka-grey);
+
+    border-radius: 9px;
+
+    background: var(--meka-white);
+
+    color: var(--meka-text);
+
+}
+
+.admin-login-actions {
+
+    display: flex;
+
+    flex-wrap: wrap;
+
+    gap: 10px;
+
+    margin-top: 10px;
+
+}
+
+.admin-login-actions button {
+
+    flex: 1;
+
+    min-width: 120px;
+
+}
+
+#adminLoginSubmit:disabled {
+
+    opacity: 0.6;
+
+    cursor: wait;
+
+}
+
+#adminLoginMessage {
+
+    min-height: 24px;
+
+    font-size: 14px;
+
+}
+
+
+/* =========================================================
+   27. TABLEAU DE BORD ADMINISTRATEUR
+   ========================================================= */
+
+button.tile {
+
+    width: 100%;
+
+    min-height: 110px;
+
+    text-align: left;
+
+    font: inherit;
+
+    cursor: pointer;
+
+}
+
+button.tile:hover {
+
+    background: #EAF8F5;
+
+}
+
+button.tile:active {
+
+    transform: translateY(0);
+
+}
+
+#contentArea > h1 {
+    margin-bottom: 14px;
+}
+
+
+/* =========================================================
+   28. FORMULAIRE TYPES D'ENGINS
+   ========================================================= */
+
+#adminEngineForm {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 12px;
+
+    width: 100%;
+
+    max-width: 750px;
+
 }
 
 #adminEngineForm label {
+
+    display: block;
+
     font-weight: 600;
-    color: #062E35;
+
+    color: var(--meka-blue-petrol);
+
+    margin-top: 4px;
+
 }
 
 #adminEngineForm input,
 #adminEngineForm select,
 #adminEngineForm textarea {
+
     width: 100%;
-    padding: 12px;
-    border: 1px solid #A9BBBB;
+
+    padding: 12px 14px;
+
+    border:
+        1px solid var(--meka-grey);
+
     border-radius: 9px;
-    background: #FFFFFF;
-    color: #021A20;
+
+    background: var(--meka-white);
+
+    color: var(--meka-text);
+
+    font-size: 15px;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+
+}
+
+#adminEngineForm input:focus,
+#adminEngineForm select:focus,
+#adminEngineForm textarea:focus {
+
+    border-color: var(--meka-turquoise);
+
+    box-shadow:
+        0 0 0 3px rgba(0, 184, 176, 0.12);
+
 }
 
 #adminEngineForm textarea {
+
+    min-height: 110px;
+
     resize: vertical;
+
+}
+
+#adminEngineForm .admin-login-actions {
+
+    margin-top: 15px;
+
 }
 
 #adminEngineForm button {
+
     padding: 12px 18px;
+
     border-radius: 9px;
-    cursor: pointer;
+
+    font-weight: 600;
+
 }
 
 #adminEngineForm button:disabled {
-    opacity: 0.6;
-    cursor: wait;
-}
 
-button.tile {
-    width: 100%;
-    text-align: left;
-    font: inherit;
-    cursor: pointer;
+    opacity: 0.6;
+
+    cursor: wait;
+
 }
 
 #engineFormMessage {
-    min-height: 24px;
-    font-weight: 600;
-}
-/* =====================================================
-   MEKA V1.6 - FORMULAIRES ADMINISTRATEUR
-   ===================================================== */
 
-#adminEngineForm {
+    min-height: 24px;
+
+    font-size: 14px;
+
+    font-weight: 600;
+
+    margin-top: 8px;
+
+}
+
+
+/* =========================================================
+   29. LISTE DES TYPES D'ENGINS
+   ========================================================= */
+
+.list-container {
+
     display: flex;
+
     flex-direction: column;
+
     gap: 12px;
+
 }
 
-#adminEngineForm label {
-    font-weight: 600;
-    color: #062E35;
+.list-container .component {
+
+    margin: 0;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+
 }
 
-#adminEngineForm input,
-#adminEngineForm select,
-#adminEngineForm textarea {
-    width: 100%;
-    padding: 12px;
-    border: 1px solid #A9BBBB;
-    border-radius: 9px;
-    background: #FFFFFF;
-    color: #021A20;
+.list-container .component:hover {
+
+    border-color: var(--meka-turquoise);
+
+    box-shadow: var(--meka-shadow);
+
 }
 
-#adminEngineForm textarea {
-    resize: vertical;
+.list-container .component h4 {
+
+    margin-bottom: 10px;
+
 }
 
-#adminEngineForm button {
-    padding: 12px 18px;
-    border-radius: 9px;
+.list-container .component .admin-button {
+
+    margin-top: 10px;
+
 }
 
-#adminEngineForm button:disabled {
-    opacity: 0.6;
-    cursor: wait;
+
+/* =========================================================
+   30. BOUTONS SECONDAIRES
+   ========================================================= */
+
+#cancelEngineBtn,
+#adminLoginCancel {
+
+    background: var(--meka-white);
+
+    color: var(--meka-blue-petrol);
+
+    border:
+        1px solid var(--meka-grey);
+
 }
 
-button.tile {
-    width: 100%;
-    text-align: left;
-    font: inherit;
-    cursor: pointer;
+#cancelEngineBtn:hover,
+#adminLoginCancel:hover {
+
+    background: var(--meka-light-turquoise);
+
+    color: var(--meka-blue-night);
+
 }
 
-#engineFormMessage {
-    min-height: 24px;
-    font-weight: 600;
+
+/* =========================================================
+   31. RESPONSIVE TABLETTE
+   ========================================================= */
+
+@media (max-width: 1000px) {
+
+    .header {
+
+        flex-wrap: wrap;
+
+        gap: 12px;
+
+        padding: 14px;
+
+    }
+
+    .logo-meka {
+        height: 43px;
+    }
+
+    .logo-cit {
+        height: 35px;
+    }
+
+    .search-form {
+
+        order: 4;
+
+        flex-basis: 100%;
+
+        max-width: none;
+
+    }
+
+    .sidebar {
+
+        width: 190px;
+
+        padding: 20px 12px;
+
+    }
+
+    .main-content {
+        padding: 22px;
+    }
+
+    .home-grid {
+        gap: 14px;
+    }
+
+    .hero-card {
+
+        min-height: 400px;
+
+        height: 55vh;
+
+        padding: 25px;
+
+    }
+
+    .hero-card strong {
+        font-size: 54px;
+    }
+
+}
+
+
+/* =========================================================
+   32. RESPONSIVE SMARTPHONE
+   ========================================================= */
+
+@media (max-width: 650px) {
+
+    .header {
+        justify-content: space-between;
+    }
+
+    .logo-meka {
+
+        height: 38px;
+
+        max-width: 120px;
+
+    }
+
+    .logo-cit {
+
+        height: 30px;
+
+        max-width: 85px;
+
+    }
+
+    .admin-button {
+
+        padding: 9px 12px;
+
+        font-size: 13px;
+
+    }
+
+    .search-form {
+        width: 100%;
+    }
+
+    #searchInput {
+        font-size: 13px;
+    }
+
+    .search-button {
+
+        padding: 10px 12px;
+
+        font-size: 13px;
+
+    }
+
+    .layout {
+        display: block;
+    }
+
+    .sidebar {
+
+        width: 100%;
+
+        padding: 10px;
+
+        border-right: none;
+
+        border-bottom:
+            1px solid var(--meka-border);
+
+    }
+
+    .sidebar-logo {
+        display: none;
+    }
+
+    .sidebar nav {
+
+        display: flex;
+
+        flex-direction: row;
+
+        flex-wrap: wrap;
+
+        gap: 6px;
+
+    }
+
+    .sidebar-item {
+
+        padding: 9px 12px;
+
+        font-size: 13px;
+
+    }
+
+    .main-content {
+        padding: 18px;
+    }
+
+    .hero {
+        margin: 15px 0 20px;
+    }
+
+    .hero h1 {
+        font-size: 28px;
+    }
+
+    .home-grid {
+
+        grid-template-columns: 1fr;
+
+        gap: 16px;
+
+    }
+
+    .hero-card {
+
+        min-height: 260px;
+
+        height: 35vh;
+
+        max-height: 400px;
+
+        padding: 25px;
+
+    }
+
+    .hero-card strong {
+        font-size: 48px;
+    }
+
+    .hero-card span {
+        font-size: 15px;
+    }
+
+    .panel {
+        padding: 18px;
+    }
+
+    .grid {
+        grid-template-columns: 1fr;
+    }
+
+    .group-body {
+        padding: 12px;
+    }
+
+    .component {
+        padding: 13px;
+    }
+
+    .photo-button {
+        width: 145px;
+    }
+
+    .photo-button img {
+        height: 105px;
+    }
+
+    #adminEngineForm {
+        max-width: 100%;
+    }
+
+    .admin-login-actions {
+
+        flex-direction: column;
+
+    }
+
+    .admin-login-actions button {
+
+        width: 100%;
+
+    }
+
+    button.tile {
+
+        min-height: 90px;
+
+    }
+
+}
+
+
+/* =========================================================
+   33. PETITS ÉCRANS
+   ========================================================= */
+
+@media (max-width: 380px) {
+
+    .header {
+        gap: 8px;
+    }
+
+    .logo-meka {
+        height: 32px;
+    }
+
+    .logo-cit {
+        height: 26px;
+    }
+
+    .admin-button {
+
+        padding: 8px;
+
+        font-size: 12px;
+
+    }
+
+    .main-content {
+        padding: 12px;
+    }
+
+    .hero-card {
+
+        min-height: 220px;
+
+        height: 32vh;
+
+    }
+
+    .photo-button {
+        width: 125px;
+    }
+
+}
+
+
+/* =========================================================
+   34. ACCESSIBILITÉ
+   ========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+    *,
+    *::before,
+    *::after {
+
+        scroll-behavior: auto !important;
+
+        transition: none !important;
+
+        animation: none !important;
+
+    }
+
 }
