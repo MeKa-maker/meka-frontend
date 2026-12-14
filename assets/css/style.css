@@ -50,3 +50,54 @@ button.tile {
     min-height: 24px;
     font-weight: 600;
 }
+/* =====================================================
+   MEKA V1.6 - FORMULAIRES ADMINISTRATEUR
+   ===================================================== */
+
+#adminEngineForm {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+#adminEngineForm label {
+    font-weight: 600;
+    color: #062E35;
+}
+
+#adminEngineForm input,
+#adminEngineForm select,
+#adminEngineForm textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #A9BBBB;
+    border-radius: 9px;
+    background: #FFFFFF;
+    color: #021A20;
+}
+
+#adminEngineForm textarea {
+    resize: vertical;
+}
+
+#adminEngineForm button {
+    padding: 12px 18px;
+    border-radius: 9px;
+}
+
+#adminEngineForm button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+button.tile {
+    width: 100%;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+}
+
+#engineFormMessage {
+    min-height: 24px;
+    font-weight: 600;
+}
