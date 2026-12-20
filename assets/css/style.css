@@ -1530,3 +1530,10 @@ button.tile:active {
   .header-logo {flex-basis:80px;height:34px}
   .header > .logo-cit {width:80px;height:34px;max-width:80px}
 }
+/* Images recadrees : supprimer les grandes marges internes des PNG */
+@media (min-width:1001px) {
+ .header {min-height:96px;grid-template-columns:165px minmax(0,1fr) auto 165px}
+ .header-logo {height:76px;overflow:visible}
+ .header-logo .logo-meka {height:76px;width:165px;object-fit:contain}
+ .header > .logo-cit {height:50px;width:165px;object-fit:contain}
+}
