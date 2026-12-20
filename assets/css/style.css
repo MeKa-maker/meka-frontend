@@ -1576,3 +1576,14 @@ button.tile:active {
 @media (max-width:650px) {
  .header > .logo-cit {width:100px;height:20px;max-width:100px;max-height:none;padding:0;object-fit:fill}
 }
+
+/* Augmenter uniquement la hauteur visible du logo CIT */
+@media (min-width:1001px) {
+  .header > .logo-cit {width:225px;height:44px;max-height:none;object-fit:fill;padding:0}
+}
+@media (min-width:651px) and (max-width:1000px) {
+  .header > .logo-cit {width:200px;height:39px;max-height:none;object-fit:fill;padding:0}
+}
+@media (max-width:650px) {
+  .header > .logo-cit {width:100px;height:24px;max-height:none;object-fit:fill;padding:0}
+}
