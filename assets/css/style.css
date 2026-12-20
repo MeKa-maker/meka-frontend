@@ -1537,3 +1537,23 @@ button.tile:active {
  .header-logo .logo-meka {height:76px;width:165px;object-fit:contain}
  .header > .logo-cit {height:50px;width:165px;object-fit:contain}
 }
+
+/* CIT : logo horizontal agrandi, MEKA inchange */
+@media (min-width: 1001px) {
+  .header { grid-template-columns: 165px minmax(0, 1fr) auto 300px; }
+  .header > .logo-cit {
+    grid-column: 4;
+    justify-self: end;
+    width: 300px;
+    height: 50px;
+    max-width: none;
+    max-height: none;
+    padding: 4px 8px;
+    background: #fff;
+    object-fit: contain;
+    filter: none;
+  }
+}
+@media (min-width: 651px) and (max-width: 1000px) {
+  .header > .logo-cit { width: 250px; max-width: 250px; height: 46px; }
+}
