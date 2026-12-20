@@ -1557,3 +1557,11 @@ button.tile:active {
 @media (min-width: 651px) and (max-width: 1000px) {
   .header > .logo-cit { width: 250px; max-width: 250px; height: 46px; }
 }
+/* Proportions adaptees au format panoramique du logo CIT */
+@media (min-width: 1001px) {
+ .header { grid-template-columns: 165px minmax(0, 1fr) auto clamp(260px, 21vw, 360px); }
+ .header > .logo-cit { width:100%; height:auto; aspect-ratio: 8 / 1; max-height:50px; padding:2px 5px; object-fit:contain; background:#fff; }
+}
+@media (min-width: 651px) and (max-width:1000px) {
+ .header > .logo-cit { width:clamp(190px, 28vw, 280px); max-width:100%; height:auto; aspect-ratio:8 / 1; padding:2px 5px; }
+}
