@@ -1587,14 +1587,3 @@ button.tile:active {
 @media (max-width:650px) {
   .header > .logo-cit {width:100px;height:24px;max-height:none;object-fit:fill;padding:0}
 }
-
-/* Affichage net du CIT : pas d'etirement non proportionnel */
-@media (min-width:1001px) {
- .header > .logo-cit {width:225px;height:44px;max-width:none;max-height:none;object-fit:contain;object-position:center;background:#fff;padding:0;filter:none}
-}
-@media (min-width:651px) and (max-width:1000px) {
- .header > .logo-cit {width:200px;height:39px;max-height:none;object-fit:contain;object-position:center;padding:0;filter:none}
-}
-@media (max-width:650px) {
- .header > .logo-cit {width:100px;height:24px;max-height:none;object-fit:contain;object-position:center;padding:0;filter:none}
-}
