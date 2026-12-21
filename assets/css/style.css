@@ -1587,3 +1587,15 @@ button.tile:active {
 @media (max-width:650px) {
   .header > .logo-cit {width:100px;height:24px;max-height:none;object-fit:fill;padding:0}
 }
+
+/* Administration des fonctions : ajout ciblé */
+.admin-functions-toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:15px 0 20px}
+.admin-functions-toolbar .tile{display:inline-flex;align-items:center;padding:10px 16px}
+.admin-function-card{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.admin-function-card p{overflow-wrap:anywhere}
+.admin-function-form{display:flex;flex-direction:column;gap:10px;max-width:720px}
+.admin-function-form input,.admin-function-form select,.admin-function-form textarea{width:100%;padding:12px;border:1px solid var(--meka-grey);border-radius:9px;background:var(--meka-white)}
+.admin-function-form label{font-weight:600;color:var(--meka-blue-petrol)}
+.admin-function-form textarea{min-height:100px;resize:vertical}
+.admin-function-error{color:var(--meka-error)}
+@media(max-width:650px){.admin-function-card{flex-direction:column;align-items:stretch}}
