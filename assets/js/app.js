@@ -1,18 +1,13 @@
 /* ============================================================
    MEKA RTG & STS
-   FRONTEND CONSOLIDÉ
-   Cloudflare Pages + Cloudflare Worker + D1
+   FRONTEND V1.7.6
+   Cloudflare Pages + Worker + D1
 
-   FONCTIONNALITÉS
-   - Consultation RTG / STS
-   - Fonctions principales et support
-   - Moteurs, codeurs, capteurs et limit switch
-   - Compartiments, photos, documents et outillages
-   - Administration sécurisée
-   - Sessions administrateur
-   - CREATE / UPDATE / DELETE
-   - Journal d'activité
-   - Bouton Admin / Se déconnecter
+   Consultation technique RTG / STS
+   Administration sécurisée
+   Gestion des types d'engins
+   Gestion des fonctions principales et support
+   Journal d'activité
    ============================================================ */
 
 "use strict";
@@ -23,8 +18,6 @@
 
 const API_BASE =
     "https://meka-rtg-sts.kauljeancharles.workers.dev";
-
-const SESSION_DURATION = 3600;
 
 const contentArea = document.getElementById("contentArea");
 const breadcrumb = document.getElementById("breadcrumb");
@@ -57,52 +50,20 @@ function escapeHTML(value) {
 }
 
 function positiveId(value) {
-    const id = Number(value);
+    const text = String(value ?? "");
 
-    return Number.isSafeInteger(id) && id > 0
-        ? id
-        : null;
-}
-
-function formatDate(value) {
-    if (!value) {
-        return "Non renseignée";
+    if (!/^[1-9]\d*$/.test(text)) {
+        return null;
     }
 
-    const text = String(value);
+    const id = Number(text);
 
-    const normalized = text.includes("T")
-        ? text
-        : text.replace(" ", "T") + "Z";
-
-    const date = new Date(normalized);
-
-    if (Number.isNaN(date.getTime())) {
-        return text;
-    }
-
-    return date.toLocaleString("fr-FR", {
-        dateStyle: "short",
-        timeStyle: "medium",
-        timeZone: "Africa/Abidjan"
-    });
-}
-
-function showMessage(message, type = "info") {
-    const container = document.getElementById("adminMessage");
-
-    if (!container) {
-        console.log(message);
-        return;
-    }
-
-    container.textContent = message;
-    container.className = `admin-message ${type}`;
+    return Number.isSafeInteger(id) ? id : null;
 }
 
 function emptyMessage(message = "Aucune donnée disponible.") {
     return `
-        <div class="empty-state">
+        <div class="empty">
             <p>${escapeHTML(message)}</p>
         </div>
     `;
@@ -123,7 +84,7 @@ function createLink(href, title, description = "") {
             <strong>${escapeHTML(title)}</strong>
             ${
                 description
-                    ? `<span>${escapeHTML(description)}</span>`
+                    ? `<small>${escapeHTML(description)}</small>`
                     : ""
             }
         </a>
@@ -131,13 +92,9 @@ function createLink(href, title, description = "") {
 }
 
 function updateBreadcrumb(items) {
-    if (!breadcrumb) {
-        return;
-    }
+    if (!breadcrumb) return;
 
-    breadcrumb.innerHTML = items.map(item => {
-        const [label, href] = item;
-
+    breadcrumb.innerHTML = items.map(([label, href]) => {
         if (href) {
             return `
                 <a href="${escapeHTML(href)}">
@@ -150,8 +107,41 @@ function updateBreadcrumb(items) {
     }).join(" / ");
 }
 
+function showMessage(message, type = "info") {
+    const element = document.getElementById("adminMessage");
+
+    if (!element) return;
+
+    element.textContent = message;
+    element.className = `admin-message ${type}`;
+}
+
+function formatDate(value) {
+    if (!value) return "Non renseignée";
+
+    const text = String(value);
+
+    const normalized = text.includes("T")
+        ? text
+        : text.replace(" ", "T") + "Z";
+
+    const date = new Date(normalized);
+
+    if (Number.isNaN(date.getTime())) {
+        return text;
+    }
+
+    return date.toLocaleString("fr-FR", {
+        dateStyle: "short",
+        timeStyle: "medium",
+        timeZone: "Africa/Abidjan"
+    });
+}
+
 function renderError(error) {
     console.error("MEKA :", error);
+
+    if (!contentArea) return;
 
     contentArea.innerHTML = `
         <section class="panel">
@@ -184,13 +174,13 @@ async function apiGet(path, optional = false) {
             );
         }
 
-        const data = await response.json();
+        const result = await response.json();
 
-        if (!Array.isArray(data)) {
+        if (!Array.isArray(result)) {
             throw new Error("Réponse API inattendue");
         }
 
-        return data;
+        return result;
 
     } catch (error) {
         if (optional) {
@@ -245,19 +235,18 @@ async function adminRequest(path, method = "GET", body = null) {
             clearAdminSession();
         }
 
-        const message =
-            result?.error ||
-            result?.message ||
-            `Erreur HTTP ${response.status}`;
-
-        throw new Error(message);
+        throw new Error(
+            result.error ||
+            result.message ||
+            `Erreur HTTP ${response.status}`
+        );
     }
 
     return result;
 }
 
 /* ============================================================
-   5. GESTION DES SESSIONS
+   5. SESSIONS ADMINISTRATEUR
    ============================================================ */
 
 function adminSessionIsExpired() {
@@ -274,9 +263,7 @@ function adminSessionIsExpired() {
 }
 
 function updateAdminHeaderButton() {
-    if (!adminBtn) {
-        return;
-    }
+    if (!adminBtn) return;
 
     const connected =
         Boolean(adminSessionToken) &&
@@ -335,10 +322,7 @@ async function verifyAdminSession() {
     }
 
     try {
-        const result = await adminRequest(
-            "/admin/session",
-            "GET"
-        );
+        const result = await adminRequest("/admin/session");
 
         if (!result.authenticated) {
             clearAdminSession();
@@ -359,7 +343,7 @@ async function verifyAdminSession() {
 }
 
 /* ============================================================
-   6. FENÊTRE DE CONNEXION ADMINISTRATEUR
+   6. CONNEXION ADMINISTRATEUR
    ============================================================ */
 
 function openAdminLogin() {
@@ -373,8 +357,8 @@ function openAdminLogin() {
             <h2>Espace administrateur</h2>
 
             <p>
-                Connectez-vous pour accéder à
-                l'administration MEKA.
+                Connectez-vous pour accéder
+                à l'administration MEKA.
             </p>
 
             <label for="adminPassword">
@@ -384,18 +368,16 @@ function openAdminLogin() {
             <input
                 type="password"
                 id="adminPassword"
-                name="password"
                 required
                 autocomplete="current-password"
             >
 
             <p
                 id="adminLoginError"
-                class="error"
                 role="alert"
             ></p>
 
-            <div class="admin-actions">
+            <div class="admin-login-actions">
                 <button
                     type="submit"
                     class="admin-button"
@@ -427,8 +409,7 @@ function openAdminLogin() {
             event.preventDefault();
 
             const password = document
-                .getElementById("adminPassword")
-                .value;
+                .getElementById("adminPassword").value;
 
             const errorBox = document
                 .getElementById("adminLoginError");
@@ -480,15 +461,9 @@ function openAdminLogin() {
 async function logoutAdmin() {
     if (adminSessionToken) {
         try {
-            await adminRequest(
-                "/admin/logout",
-                "POST"
-            );
+            await adminRequest("/admin/logout", "POST");
         } catch (error) {
-            console.warn(
-                "Déconnexion côté serveur :",
-                error
-            );
+            console.warn("Déconnexion serveur :", error);
         }
     }
 
@@ -557,21 +532,17 @@ async function loadCategory(category) {
         [category]
     ]);
 
-    const cards = filtered.map(engine => {
-        return createLink(
-            `#/engine/${engine.id}`,
-            engine.name,
-            engine.manufacturer || ""
-        );
-    }).join("");
-
     contentArea.innerHTML = createPanel(
         `Types d'engins ${category}`,
         filtered.length
-            ? `<div class="grid">${cards}</div>`
-            : emptyMessage(
-                `Aucun type d'engin ${category}.`
-            )
+            ? `<div class="grid">
+                ${filtered.map(engine => createLink(
+                    `#/engine/${engine.id}`,
+                    engine.name,
+                    engine.manufacturer || ""
+                )).join("")}
+               </div>`
+            : emptyMessage()
     );
 }
 
@@ -615,9 +586,7 @@ async function loadEngine(engineId) {
     ]);
 
     function renderFunctions(items) {
-        if (!items.length) {
-            return emptyMessage();
-        }
+        if (!items.length) return emptyMessage();
 
         return `
             <div class="grid">
@@ -701,9 +670,7 @@ async function loadPrimaryFunction(current) {
     ]);
 
     function cards(items, type) {
-        if (!items.length) {
-            return emptyMessage();
-        }
+        if (!items.length) return emptyMessage();
 
         return `
             <div class="grid">
@@ -755,12 +722,6 @@ async function loadSupportFunction(current) {
         true
     );
 
-    const cards = equipments.map(item => createLink(
-        `#/support-equipment/${item.id}`,
-        item.name,
-        item.description || ""
-    )).join("");
-
     contentArea.innerHTML = `
         <h1>${escapeHTML(current.name)}</h1>
 
@@ -768,8 +729,14 @@ async function loadSupportFunction(current) {
 
         ${createPanel(
             "Équipements support",
-            cards
-                ? `<div class="grid">${cards}</div>`
+            equipments.length
+                ? `<div class="grid">
+                    ${equipments.map(item => createLink(
+                        `#/support-equipment/${item.id}`,
+                        item.name,
+                        item.description || ""
+                    )).join("")}
+                   </div>`
                 : emptyMessage()
         )}
     `;
@@ -808,9 +775,7 @@ async function loadMotor(motorId) {
     ]);
 
     function renderComponents(items, type) {
-        if (!items.length) {
-            return emptyMessage();
-        }
+        if (!items.length) return emptyMessage();
 
         return `
             <div class="grid">
@@ -865,7 +830,7 @@ async function loadMotor(motorId) {
 }
 
 /* ============================================================
-   14. COMPOSANTS TECHNIQUES
+   14. COMPOSANTS
    ============================================================ */
 
 async function loadComponent(type, componentId) {
@@ -882,15 +847,9 @@ async function loadComponent(type, componentId) {
     contentArea.innerHTML = `
         <h1>Composant technique</h1>
 
-        <p>
-            Type :
-            ${escapeHTML(type)}
-        </p>
+        <p>Type : ${escapeHTML(type)}</p>
 
-        <p>
-            Identifiant :
-            ${escapeHTML(componentId)}
-        </p>
+        <p>Identifiant : ${escapeHTML(componentId)}</p>
 
         ${createPanel(
             "Photos",
@@ -967,7 +926,7 @@ function renderPhotos(photos) {
     }
 
     return `
-        <div class="photo-grid">
+        <div class="photos">
             ${photos.map(photo => {
                 const path =
                     photo.file_path ||
@@ -1010,29 +969,20 @@ function renderDocuments(documents) {
     }
 
     return `
-        <div class="document-list">
-            ${documents.map(documentItem => {
-                const path = documentItem.file_path || "";
-
-                return `
-                    <a
-                        href="${escapeHTML(path)}"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="tile"
-                    >
-                        <strong>
-                            ${escapeHTML(documentItem.title)}
-                        </strong>
-
-                        <span>
-                            ${escapeHTML(
-                                documentItem.document_type || ""
-                            )}
-                        </span>
-                    </a>
-                `;
-            }).join("")}
+        <div class="grid">
+            ${documents.map(item => `
+                <a
+                    class="tile"
+                    href="${escapeHTML(item.file_path || "")}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    <strong>${escapeHTML(item.title)}</strong>
+                    <small>
+                        ${escapeHTML(item.document_type || "")}
+                    </small>
+                </a>
+            `).join("")}
         </div>
     `;
 }
@@ -1061,7 +1011,6 @@ function renderTools(tools) {
                     <strong>
                         ${escapeHTML(tool.name || "Outillage")}
                     </strong>
-
                     <p>
                         ${escapeHTML(tool.description || "")}
                     </p>
@@ -1090,15 +1039,13 @@ async function showAdminDashboard() {
     contentArea.innerHTML = `
         <h1>Espace administrateur</h1>
 
-        <p>
-            Gestion des données techniques MEKA.
-        </p>
+        <p>Gestion des données techniques MEKA.</p>
 
         <div class="grid">
             ${createLink(
                 "#/admin/engines",
                 "Types d'engins",
-                "Ajouter, modifier ou supprimer un type d'engin."
+                "Ajouter, modifier et supprimer les types d'engins."
             )}
 
             ${createLink(
@@ -1108,7 +1055,7 @@ async function showAdminDashboard() {
             )}
         </div>
 
-        <div class="admin-actions">
+        <div class="admin-login-actions">
             <button
                 type="button"
                 id="dashboardLogout"
@@ -1124,7 +1071,7 @@ async function showAdminDashboard() {
 }
 
 /* ============================================================
-   20. LISTE ADMINISTRATEUR DES TYPES D'ENGINS
+   20. ADMINISTRATION DES TYPES D'ENGINS
    ============================================================ */
 
 async function showAdminEngines() {
@@ -1145,7 +1092,7 @@ async function showAdminEngines() {
     contentArea.innerHTML = `
         <h1>Administration des types d'engins</h1>
 
-        <div class="admin-actions">
+        <div class="admin-login-actions">
             <button
                 type="button"
                 id="addEngineBtn"
@@ -1155,48 +1102,49 @@ async function showAdminEngines() {
             </button>
         </div>
 
-        <div id="adminMessage"></div>
+        <div id="adminMessage" role="status"></div>
 
-        <div class="admin-engine-list">
-            ${
-                engines.length
-                    ? engines.map(engine => `
-                        <article class="panel">
-                            <h3>
-                                ${escapeHTML(engine.name)}
-                            </h3>
+        <div class="list-container">
+            ${engines.map(engine => `
+                <article class="component">
+                    <h3>${escapeHTML(engine.name)}</h3>
 
-                            <p>
-                                Catégorie :
-                                ${escapeHTML(engine.category)}
-                            </p>
+                    <p>
+                        Catégorie :
+                        ${escapeHTML(engine.category)}
+                    </p>
 
-                            <p>
-                                Fabricant :
-                                ${escapeHTML(
-                                    engine.manufacturer || ""
-                                )}
-                            </p>
+                    <p>
+                        Fabricant :
+                        ${escapeHTML(engine.manufacturer || "")}
+                    </p>
 
-                            <div class="admin-actions">
-                                <button
-                                    type="button"
-                                    data-edit-engine="${engine.id}"
-                                >
-                                    Modifier
-                                </button>
+                    <div class="engine-actions">
+                        <button
+                            type="button"
+                            class="admin-button"
+                            data-edit-engine="${engine.id}"
+                        >
+                            Modifier
+                        </button>
 
-                                <button
-                                    type="button"
-                                    data-delete-engine="${engine.id}"
-                                >
-                                    Supprimer
-                                </button>
-                            </div>
-                        </article>
-                    `).join("")
-                    : emptyMessage()
-            }
+                        <a
+                            class="admin-button"
+                            href="#/admin/engines/${engine.id}/functions"
+                        >
+                            Gérer les fonctions
+                        </a>
+
+                        <button
+                            type="button"
+                            class="delete-engine-button"
+                            data-delete-engine="${engine.id}"
+                        >
+                            Supprimer
+                        </button>
+                    </div>
+                </article>
+            `).join("")}
         </div>
 
         <div id="engineFormContainer"></div>
@@ -1207,15 +1155,12 @@ async function showAdminEngines() {
             showEngineForm();
         });
 
-    document.querySelectorAll("[data-edit-engine]")
+    contentArea.querySelectorAll("[data-edit-engine]")
         .forEach(button => {
             button.addEventListener("click", () => {
-                const id = positiveId(
-                    button.dataset.editEngine
-                );
-
                 const engine = engines.find(
-                    item => Number(item.id) === id
+                    item => Number(item.id) ===
+                        Number(button.dataset.editEngine)
                 );
 
                 if (engine) {
@@ -1224,15 +1169,12 @@ async function showAdminEngines() {
             });
         });
 
-    document.querySelectorAll("[data-delete-engine]")
+    contentArea.querySelectorAll("[data-delete-engine]")
         .forEach(button => {
             button.addEventListener("click", async () => {
-                const id = positiveId(
-                    button.dataset.deleteEngine
-                );
-
                 const engine = engines.find(
-                    item => Number(item.id) === id
+                    item => Number(item.id) ===
+                        Number(button.dataset.deleteEngine)
                 );
 
                 if (engine) {
@@ -1243,7 +1185,7 @@ async function showAdminEngines() {
 }
 
 /* ============================================================
-   21. FORMULAIRE CREATE / UPDATE
+   21. FORMULAIRE TYPES D'ENGINS
    ============================================================ */
 
 function showEngineForm(engine = null) {
@@ -1253,9 +1195,7 @@ function showEngineForm(engine = null) {
         "engineFormContainer"
     );
 
-    if (!container) {
-        return;
-    }
+    if (!container) return;
 
     container.innerHTML = `
         <section class="panel">
@@ -1267,20 +1207,14 @@ function showEngineForm(engine = null) {
                 }
             </h2>
 
-            <form id="engineForm">
-                <label for="engineCategory">
-                    Catégorie
-                </label>
-
+            <form id="adminEngineForm">
+                <label for="engineCategory">Catégorie</label>
                 <select id="engineCategory" required>
                     <option value="RTG">RTG</option>
                     <option value="STS">STS</option>
                 </select>
 
-                <label for="engineName">
-                    Nom
-                </label>
-
+                <label for="engineName">Nom</label>
                 <input
                     id="engineName"
                     type="text"
@@ -1288,10 +1222,7 @@ function showEngineForm(engine = null) {
                     required
                 >
 
-                <label for="engineManufacturer">
-                    Fabricant
-                </label>
-
+                <label for="engineManufacturer">Fabricant</label>
                 <input
                     id="engineManufacturer"
                     type="text"
@@ -1301,7 +1232,6 @@ function showEngineForm(engine = null) {
                 <label for="engineArrivalYear">
                     Année d'arrivée
                 </label>
-
                 <input
                     id="engineArrivalYear"
                     type="number"
@@ -1312,13 +1242,12 @@ function showEngineForm(engine = null) {
                 <label for="engineDescription">
                     Description
                 </label>
-
                 <textarea
                     id="engineDescription"
                     maxlength="5000"
                 ></textarea>
 
-                <div class="admin-actions">
+                <div class="admin-login-actions">
                     <button
                         type="submit"
                         class="admin-button"
@@ -1337,20 +1266,17 @@ function showEngineForm(engine = null) {
         </section>
     `;
 
-    document.getElementById("engineCategory").value =
-        engine?.category || "RTG";
+    const fields = {
+        engineCategory: engine?.category || "RTG",
+        engineName: engine?.name || "",
+        engineManufacturer: engine?.manufacturer || "",
+        engineArrivalYear: engine?.arrival_year || "",
+        engineDescription: engine?.description || ""
+    };
 
-    document.getElementById("engineName").value =
-        engine?.name || "";
-
-    document.getElementById("engineManufacturer").value =
-        engine?.manufacturer || "";
-
-    document.getElementById("engineArrivalYear").value =
-        engine?.arrival_year || "";
-
-    document.getElementById("engineDescription").value =
-        engine?.description || "";
+    for (const [id, value] of Object.entries(fields)) {
+        document.getElementById(id).value = value;
+    }
 
     document.getElementById("cancelEngineForm")
         .addEventListener("click", () => {
@@ -1358,12 +1284,12 @@ function showEngineForm(engine = null) {
             editingEngineId = null;
         });
 
-    document.getElementById("engineForm")
+    document.getElementById("adminEngineForm")
         .addEventListener("submit", saveEngine);
 }
 
 /* ============================================================
-   22. ENREGISTREMENT CREATE / UPDATE
+   22. CREATE / UPDATE TYPES D'ENGINS
    ============================================================ */
 
 async function saveEngine(event) {
@@ -1374,8 +1300,7 @@ async function saveEngine(event) {
             document.getElementById("engineCategory").value,
 
         name:
-            document.getElementById("engineName")
-                .value.trim(),
+            document.getElementById("engineName").value.trim(),
 
         manufacturer:
             document.getElementById("engineManufacturer")
@@ -1396,12 +1321,10 @@ async function saveEngine(event) {
         ? `/admin/engines/${editingEngineId}`
         : "/admin/engines";
 
-    const method = isUpdate ? "PUT" : "POST";
-
     try {
         const result = await adminRequest(
             path,
-            method,
+            isUpdate ? "PUT" : "POST",
             body
         );
 
@@ -1428,15 +1351,13 @@ async function saveEngine(event) {
 }
 
 /* ============================================================
-   23. SUPPRESSION DELETE
+   23. DELETE TYPES D'ENGINS
    ============================================================ */
 
 async function deleteEngine(engine) {
     const id = positiveId(engine.id);
 
-    if (!id) {
-        return;
-    }
+    if (!id) return;
 
     const confirmed = confirm(
         `Supprimer définitivement le type d'engin :\n\n` +
@@ -1444,9 +1365,7 @@ async function deleteEngine(engine) {
         `Cette opération sera enregistrée dans le journal.`
     );
 
-    if (!confirmed) {
-        return;
-    }
+    if (!confirmed) return;
 
     try {
         const result = await adminRequest(
@@ -1473,7 +1392,369 @@ async function deleteEngine(engine) {
 }
 
 /* ============================================================
-   24. JOURNAL D'ACTIVITÉ
+   24. ADMINISTRATION DES FONCTIONS
+   NOUVEAUTÉ V1.7.6
+   ============================================================ */
+
+async function showAdminFunctions(engineId) {
+    if (!await verifyAdminSession()) {
+        location.hash = "#/";
+        openAdminLogin();
+        return;
+    }
+
+    const result = await adminRequest(
+        `/admin/engines/${engineId}/functions`
+    );
+
+    if (!result.success || !Array.isArray(result.functions)) {
+        throw new Error("Impossible de charger les fonctions");
+    }
+
+    const engine = result.engine;
+    const functions = result.functions;
+
+    updateBreadcrumb([
+        ["Accueil", "#/"],
+        ["Administration", "#/admin"],
+        ["Types d'engins", "#/admin/engines"],
+        [`Fonctions de ${engine.name}`]
+    ]);
+
+    function renderSection(type, title) {
+        const items = functions.filter(
+            item => item.function_type === type
+        );
+
+        if (!items.length) {
+            return createPanel(title, emptyMessage());
+        }
+
+        return createPanel(
+            title,
+            `
+            <div class="list-container">
+                ${items.map(item => `
+                    <article class="component admin-function-card">
+                        <div>
+                            <h3>${escapeHTML(item.name)}</h3>
+
+                            <p>
+                                ${escapeHTML(
+                                    item.description ||
+                                    "Aucune description"
+                                )}
+                            </p>
+
+                            <small>
+                                Ordre :
+                                ${escapeHTML(item.display_order)}
+                            </small>
+                        </div>
+
+                        <button
+                            type="button"
+                            class="admin-button"
+                            data-edit-function="${item.id}"
+                        >
+                            Modifier
+                        </button>
+                    </article>
+                `).join("")}
+            </div>
+            `
+        );
+    }
+
+    contentArea.innerHTML = `
+        <h1>Gérer les fonctions</h1>
+
+        <p>
+            <strong>${escapeHTML(engine.name)}</strong>
+            (${escapeHTML(engine.category)})
+        </p>
+
+        <div class="admin-functions-toolbar">
+            <button
+                type="button"
+                id="addFunctionBtn"
+                class="admin-button"
+            >
+                Ajouter une fonction
+            </button>
+
+            <a href="#/admin/engines" class="tile">
+                Retour aux types d'engins
+            </a>
+        </div>
+
+        <p
+            id="functionMessage"
+            role="status"
+            aria-live="polite"
+        ></p>
+
+        <div id="functionFormContainer"></div>
+
+        ${renderSection(
+            "PRIMARY",
+            "Fonctions principales"
+        )}
+
+        ${renderSection(
+            "SUPPORT",
+            "Fonctions support"
+        )}
+    `;
+
+    document.getElementById("addFunctionBtn")
+        .addEventListener("click", () => {
+            showFunctionForm(engineId);
+        });
+
+    contentArea.querySelectorAll("[data-edit-function]")
+        .forEach(button => {
+            button.addEventListener("click", () => {
+                const id = Number(
+                    button.dataset.editFunction
+                );
+
+                const item = functions.find(
+                    functionItem =>
+                        Number(functionItem.id) === id
+                );
+
+                if (item) {
+                    showFunctionForm(engineId, item);
+                }
+            });
+        });
+}
+
+/* ============================================================
+   25. FORMULAIRE AJOUT / MODIFICATION DE FONCTION
+   ============================================================ */
+
+function showFunctionForm(engineId, existing = null) {
+    const container = document.getElementById(
+        "functionFormContainer"
+    );
+
+    if (!container) return;
+
+    container.innerHTML = `
+        <section class="panel">
+            <h2>
+                ${
+                    existing
+                        ? "Modifier la fonction"
+                        : "Ajouter une fonction"
+                }
+            </h2>
+
+            <form
+                id="adminFunctionForm"
+                class="admin-function-form"
+            >
+                <label for="functionName">
+                    Nom de la fonction
+                </label>
+
+                <input
+                    id="functionName"
+                    type="text"
+                    maxlength="120"
+                    required
+                >
+
+                <label for="functionType">
+                    Type de fonction
+                </label>
+
+                <select id="functionType" required>
+                    <option value="PRIMARY">
+                        Fonction principale
+                    </option>
+
+                    <option value="SUPPORT">
+                        Fonction support
+                    </option>
+                </select>
+
+                <label for="functionOrder">
+                    Ordre d'affichage
+                </label>
+
+                <input
+                    id="functionOrder"
+                    type="number"
+                    min="0"
+                    max="100000"
+                    required
+                >
+
+                <label for="functionDescription">
+                    Description
+                </label>
+
+                <textarea
+                    id="functionDescription"
+                    maxlength="5000"
+                ></textarea>
+
+                <div class="admin-functions-toolbar">
+                    <button
+                        type="submit"
+                        class="admin-button"
+                    >
+                        Enregistrer
+                    </button>
+
+                    <button
+                        type="button"
+                        id="cancelFunctionForm"
+                    >
+                        Annuler
+                    </button>
+                </div>
+
+                <p
+                    id="functionFormError"
+                    class="error"
+                    role="alert"
+                    hidden
+                ></p>
+            </form>
+        </section>
+    `;
+
+    const nameInput = document.getElementById(
+        "functionName"
+    );
+
+    const typeInput = document.getElementById(
+        "functionType"
+    );
+
+    const orderInput = document.getElementById(
+        "functionOrder"
+    );
+
+    const descriptionInput = document.getElementById(
+        "functionDescription"
+    );
+
+    nameInput.value = existing?.name || "";
+
+    typeInput.value =
+        existing?.function_type || "PRIMARY";
+
+    orderInput.value =
+        existing?.display_order ?? 0;
+
+    descriptionInput.value =
+        existing?.description || "";
+
+    document.getElementById("cancelFunctionForm")
+        .addEventListener("click", () => {
+            container.innerHTML = "";
+        });
+
+    document.getElementById("adminFunctionForm")
+        .addEventListener("submit", async event => {
+            event.preventDefault();
+
+            const form = event.currentTarget;
+
+            const submitButton = form.querySelector(
+                'button[type="submit"]'
+            );
+
+            const errorBox = document.getElementById(
+                "functionFormError"
+            );
+
+            errorBox.hidden = true;
+            errorBox.textContent = "";
+
+            const name = nameInput.value.trim();
+
+            const orderText = orderInput.value;
+
+            const displayOrder = Number(orderText);
+
+            if (
+                !name ||
+                orderText === "" ||
+                !Number.isSafeInteger(displayOrder) ||
+                displayOrder < 0 ||
+                displayOrder > 100000
+            ) {
+                errorBox.textContent =
+                    "Vérifie le nom et l'ordre d'affichage.";
+
+                errorBox.hidden = false;
+                return;
+            }
+
+            const body = {
+                name,
+                function_type: typeInput.value,
+                display_order: displayOrder,
+                description:
+                    descriptionInput.value.trim()
+            };
+
+            const isUpdate = Boolean(existing);
+
+            const path = isUpdate
+                ? `/admin/functions/${existing.id}`
+                : `/admin/engines/${engineId}/functions`;
+
+            submitButton.disabled = true;
+
+            try {
+                const result = await adminRequest(
+                    path,
+                    isUpdate ? "PUT" : "POST",
+                    body
+                );
+
+                if (!result.success) {
+                    throw new Error(
+                        result.error ||
+                        "Enregistrement non confirmé"
+                    );
+                }
+
+                await showAdminFunctions(engineId);
+
+                const message = document.getElementById(
+                    "functionMessage"
+                );
+
+                if (message) {
+                    message.textContent = isUpdate
+                        ? "Fonction modifiée avec succès."
+                        : "Fonction ajoutée avec succès.";
+                }
+
+            } catch (error) {
+                errorBox.textContent = error.message;
+                errorBox.hidden = false;
+
+                submitButton.disabled = false;
+            }
+        });
+
+    container.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest"
+    });
+}
+
+/* ============================================================
+   26. JOURNAL D'ACTIVITÉ
    ============================================================ */
 
 async function showAdminActivity() {
@@ -1517,21 +1798,10 @@ async function showAdminActivity() {
                 </label>
 
                 <select id="activityAction">
-                    <option value="">
-                        Toutes
-                    </option>
-
-                    <option value="CREATE">
-                        CREATE
-                    </option>
-
-                    <option value="UPDATE">
-                        UPDATE
-                    </option>
-
-                    <option value="DELETE">
-                        DELETE
-                    </option>
+                    <option value="">Toutes</option>
+                    <option value="CREATE">CREATE</option>
+                    <option value="UPDATE">UPDATE</option>
+                    <option value="DELETE">DELETE</option>
                 </select>
 
                 <button
@@ -1548,10 +1818,7 @@ async function showAdminActivity() {
                 aria-live="polite"
             ></p>
 
-            <div
-                id="activityResults"
-                aria-live="polite"
-            ></div>
+            <div id="activityResults"></div>
 
             <section
                 id="activityDetails"
@@ -1566,38 +1833,23 @@ async function showAdminActivity() {
     `;
 
     document.getElementById("activityScope")
-        .addEventListener(
-            "change",
-            loadActivityRecords
-        );
+        .addEventListener("change", loadActivityRecords);
 
     document.getElementById("activityAction")
-        .addEventListener(
-            "change",
-            renderActivityRows
-        );
+        .addEventListener("change", renderActivityRows);
 
     document.getElementById("activityRefresh")
-        .addEventListener(
-            "click",
-            loadActivityRecords
-        );
+        .addEventListener("click", loadActivityRecords);
 
     await loadActivityRecords();
 }
-
-/* ============================================================
-   25. CHARGEMENT DU JOURNAL
-   ============================================================ */
 
 async function loadActivityRecords() {
     const container = document.getElementById(
         "activityResults"
     );
 
-    if (!container) {
-        return;
-    }
+    if (!container) return;
 
     container.textContent = "Chargement du journal...";
 
@@ -1610,15 +1862,10 @@ async function loadActivityRecords() {
         : "/admin/audit-logs?limit=50";
 
     try {
-        const result = await adminRequest(
-            path,
-            "GET"
-        );
+        const result = await adminRequest(path);
 
         if (!Array.isArray(result)) {
-            throw new Error(
-                "Format du journal inattendu"
-            );
+            throw new Error("Format du journal inattendu");
         }
 
         activityRecords = result;
@@ -1636,7 +1883,7 @@ async function loadActivityRecords() {
         activityRecords = [];
 
         container.innerHTML = `
-            <p class="error" role="alert">
+            <p class="error">
                 ${escapeHTML(error.message)}
             </p>
         `;
@@ -1647,18 +1894,12 @@ async function loadActivityRecords() {
     }
 }
 
-/* ============================================================
-   26. AFFICHAGE DU JOURNAL
-   ============================================================ */
-
 function renderActivityRows() {
     const container = document.getElementById(
         "activityResults"
     );
 
-    if (!container) {
-        return;
-    }
+    if (!container) return;
 
     const action = document.getElementById(
         "activityAction"
@@ -1685,7 +1926,7 @@ function renderActivityRows() {
             <table class="activity-table">
                 <thead>
                     <tr>
-                        <th>Date et heure</th>
+                        <th>Date</th>
                         <th>Action</th>
                         <th>Élément</th>
                         <th>Type</th>
@@ -1704,9 +1945,7 @@ function renderActivityRows() {
                             </td>
 
                             <td>
-                                <span class="activity-badge">
-                                    ${escapeHTML(item.action)}
-                                </span>
+                                ${escapeHTML(item.action)}
                             </td>
 
                             <td>
@@ -1722,9 +1961,7 @@ function renderActivityRows() {
                             </td>
 
                             <td>
-                                ${escapeHTML(
-                                    item.session_id ?? ""
-                                )}
+                                ${escapeHTML(item.session_id)}
                             </td>
 
                             <td>
@@ -1742,22 +1979,17 @@ function renderActivityRows() {
         </div>
     `;
 
-    container.querySelectorAll(
-        "[data-activity-detail]"
-    ).forEach(button => {
-        button.addEventListener("click", () => {
-            const index = Number(
-                button.dataset.activityDetail
-            );
+    container.querySelectorAll("[data-activity-detail]")
+        .forEach(button => {
+            button.addEventListener("click", () => {
+                const index = Number(
+                    button.dataset.activityDetail
+                );
 
-            showActivityDetails(records[index]);
+                showActivityDetails(records[index]);
+            });
         });
-    });
 }
-
-/* ============================================================
-   27. DÉTAILS DU JOURNAL
-   ============================================================ */
 
 function formatSnapshot(value) {
     if (value === null || value === undefined) {
@@ -1777,17 +2009,13 @@ function formatSnapshot(value) {
 }
 
 function showActivityDetails(item) {
-    if (!item) {
-        return;
-    }
+    if (!item) return;
 
     const container = document.getElementById(
         "activityDetails"
     );
 
-    if (!container) {
-        return;
-    }
+    if (!container) return;
 
     container.hidden = false;
 
@@ -1832,7 +2060,7 @@ function showActivityDetails(item) {
 }
 
 /* ============================================================
-   28. RECHERCHE
+   27. RECHERCHE
    ============================================================ */
 
 async function showSearch(query) {
@@ -1861,14 +2089,9 @@ async function showSearch(query) {
     ]);
 
     contentArea.innerHTML = `
-        <h1>
-            Résultats de recherche
-        </h1>
+        <h1>Résultats de recherche</h1>
 
-        <p>
-            Recherche :
-            ${escapeHTML(query)}
-        </p>
+        <p>Recherche : ${escapeHTML(query)}</p>
 
         ${createPanel(
             "Types d'engins",
@@ -1897,10 +2120,10 @@ async function showSearch(query) {
 }
 
 /* ============================================================
-   29. DOCUMENTS ET FORMATIONS
+   28. DOCUMENTS
    ============================================================ */
 
-async function showDocuments() {
+function showDocuments() {
     updateBreadcrumb([
         ["Accueil", "#/"],
         ["Documents"]
@@ -1928,7 +2151,11 @@ async function showDocuments() {
     `;
 }
 
-async function showTrainings() {
+/* ============================================================
+   29. FORMATIONS
+   ============================================================ */
+
+function showTrainings() {
     updateBreadcrumb([
         ["Accueil", "#/"],
         ["Formations"]
@@ -1972,16 +2199,8 @@ function showAbout() {
             <p>
                 MEKA RTG & STS est une plateforme
                 de connaissances techniques destinée
-                à faciliter la consultation des
-                informations relatives aux engins
-                portuaires RTG et STS.
-            </p>
-
-            <p>
-                La plateforme regroupe les fonctions,
-                moteurs, codeurs, capteurs,
-                limit switch, équipements support,
-                photographies et documents techniques.
+                aux techniciens intervenant sur
+                les engins portuaires RTG et STS.
             </p>
         </section>
     `;
@@ -1992,9 +2211,7 @@ function showAbout() {
    ============================================================ */
 
 async function renderRoute() {
-    if (!contentArea) {
-        return;
-    }
+    if (!contentArea) return;
 
     const hash = location.hash || "#/";
 
@@ -2018,9 +2235,7 @@ async function renderRoute() {
         if (parts[0] === "engine") {
             const id = positiveId(parts[1]);
 
-            if (!id) {
-                throw new Error("Identifiant invalide");
-            }
+            if (!id) throw new Error("Identifiant invalide");
 
             await loadEngine(id);
             return;
@@ -2029,9 +2244,7 @@ async function renderRoute() {
         if (parts[0] === "function") {
             const id = positiveId(parts[1]);
 
-            if (!id) {
-                throw new Error("Identifiant invalide");
-            }
+            if (!id) throw new Error("Identifiant invalide");
 
             await loadFunction(id);
             return;
@@ -2040,9 +2253,7 @@ async function renderRoute() {
         if (parts[0] === "motor") {
             const id = positiveId(parts[1]);
 
-            if (!id) {
-                throw new Error("Identifiant invalide");
-            }
+            if (!id) throw new Error("Identifiant invalide");
 
             await loadMotor(id);
             return;
@@ -2052,9 +2263,7 @@ async function renderRoute() {
             const type = parts[1];
             const id = positiveId(parts[2]);
 
-            if (!id) {
-                throw new Error("Composant invalide");
-            }
+            if (!id) throw new Error("Composant invalide");
 
             await loadComponent(type, id);
             return;
@@ -2073,7 +2282,26 @@ async function renderRoute() {
             return;
         }
 
+        /* ADMINISTRATION */
+
         if (parts[0] === "admin") {
+            if (
+                parts[1] === "engines" &&
+                parts[3] === "functions" &&
+                parts.length === 4
+            ) {
+                const engineId = positiveId(parts[2]);
+
+                if (!engineId) {
+                    throw new Error(
+                        "Identifiant d'engin invalide"
+                    );
+                }
+
+                await showAdminFunctions(engineId);
+                return;
+            }
+
             if (parts[1] === "engines") {
                 await showAdminEngines();
                 return;
@@ -2098,12 +2326,12 @@ async function renderRoute() {
         }
 
         if (parts[0] === "documents") {
-            await showDocuments();
+            showDocuments();
             return;
         }
 
         if (parts[0] === "formations") {
-            await showTrainings();
+            showTrainings();
             return;
         }
 
@@ -2138,7 +2366,7 @@ if (adminBtn) {
 }
 
 /* ============================================================
-   33. BARRE DE RECHERCHE
+   33. RECHERCHE
    ============================================================ */
 
 document.getElementById("searchForm")
@@ -2149,9 +2377,7 @@ document.getElementById("searchForm")
             "searchInput"
         );
 
-        if (!input) {
-            return;
-        }
+        if (!input) return;
 
         const query = input.value.trim();
 
@@ -2166,31 +2392,19 @@ document.getElementById("searchForm")
    ============================================================ */
 
 document.addEventListener("click", event => {
-    const button = event.target.closest(
-        "[data-photo]"
-    );
+    const button = event.target.closest("[data-photo]");
 
-    if (!button || !photoModal) {
-        return;
-    }
+    if (!button || !photoModal) return;
 
-    const image = document.getElementById(
-        "largePhoto"
-    );
+    const image = document.getElementById("largePhoto");
+    const caption = document.getElementById("photoCaption");
 
-    const caption = document.getElementById(
-        "photoCaption"
-    );
-
-    if (!image || !caption) {
-        return;
-    }
+    if (!image || !caption) return;
 
     image.src = button.dataset.photo;
 
     image.alt =
-        button.dataset.caption ||
-        "Photo technique";
+        button.dataset.caption || "Photo technique";
 
     caption.textContent =
         button.dataset.caption || "";
@@ -2213,5 +2427,5 @@ renderRoute();
 
 /* ============================================================
    FIN DU FICHIER APP.JS
-   MEKA RTG & STS
+   MEKA RTG & STS V1.7.6
    ============================================================ */
