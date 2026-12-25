@@ -1,7 +1,9 @@
 /* ============================================================
    MEKA RTG & STS
-   FRONTEND V1.7.8
-   Cloudflare Pages + Cloudflare Worker + D1
+   FRONTEND V1.7.9 CORRIGE
+
+   Base : Frontend V1.7.8 fonctionnel
+   Backend : Cloudflare Worker V1.7.9
 
    CONSULTATION PUBLIQUE
    - RTG / STS
@@ -14,11 +16,13 @@
    - Authentification et sessions
    - CREATE / UPDATE / DELETE types d'engins
    - CREATE / UPDATE / DELETE fonctions
-   - GET / CREATE / UPDATE moteurs
+   - GET / CREATE / UPDATE / DELETE moteurs
    - Journal d'activité
    - Déconnexion
 
-   DELETE moteurs non activé.
+   NOUVEAUTE V1.7.9
+   - Suppression contrôlée des moteurs
+
    ============================================================ */
 
 "use strict";
@@ -308,11 +312,16 @@ async function adminRequest(
             clearAdminSession();
         }
 
-        throw new Error(
+        const error = new Error(
             result.error ||
             result.message ||
             `Erreur HTTP ${response.status}`
         );
+
+        error.status = response.status;
+        error.details = result;
+
+        throw error;
     }
 
     return result;
@@ -564,7 +573,7 @@ function openAdminLogin() {
 }
 
 /* ============================================================
-   7. DÉCONNEXION
+   7. DECONNEXION
    ============================================================ */
 
 async function logoutAdmin() {
@@ -628,7 +637,7 @@ function showHome() {
 }
 
 /* ============================================================
-   9. CATÉGORIES
+   9. CATEGORIES
    ============================================================ */
 
 async function loadCategory(category) {
@@ -1064,7 +1073,7 @@ async function loadComponent(
 }
 
 /* ============================================================
-   15. ÉQUIPEMENTS SUPPORT
+   15. EQUIPEMENTS SUPPORT
    ============================================================ */
 
 async function loadSupportEquipment(
@@ -1704,7 +1713,6 @@ async function deleteEngine(engine) {
 
 /* ============================================================
    24. ADMINISTRATION DES FONCTIONS
-   V1.7.8 : AJOUT DU BOUTON GÉRER LES MOTEURS
    ============================================================ */
 
 async function showAdminFunctions(engineId) {
@@ -1778,7 +1786,6 @@ async function showAdminFunctions(engineId) {
                             </div>
 
                             <div class="engine-actions">
-
                                 ${
                                     type === "PRIMARY"
                                         ? `
@@ -1807,7 +1814,6 @@ async function showAdminFunctions(engineId) {
                                 >
                                     Supprimer
                                 </button>
-
                             </div>
                         </article>
                     `).join("")}
@@ -2239,11 +2245,13 @@ async function deleteAdminFunction(
 
 /* ============================================================
    27. ADMINISTRATION DES MOTEURS
-   NOUVEAUTÉ MEKA V1.7.8
+   V1.7.9
 
-   GET /admin/functions/:id/motors
-   POST /admin/functions/:id/motors
-   PUT /admin/motors/:id
+   GET    /admin/functions/:id/motors
+   POST   /admin/functions/:id/motors
+   PUT    /admin/motors/:id
+   DELETE /admin/motors/:id
+
    ============================================================ */
 
 async function showAdminMotors(functionId) {
@@ -2286,6 +2294,10 @@ async function showAdminMotors(functionId) {
         ]
     ]);
 
+    /* =====================================================
+       LISTE DES MOTEURS
+       ===================================================== */
+
     const motorCards = motors.length
         ? `
             <div class="list-container">
@@ -2324,6 +2336,14 @@ async function showAdminMotors(functionId) {
                             >
                                 Consulter la fiche
                             </a>
+
+                            <button
+                                type="button"
+                                class="delete-engine-button"
+                                data-delete-motor="${motor.id}"
+                            >
+                                Supprimer
+                            </button>
                         </div>
                     </article>
                 `).join("")}
@@ -2388,6 +2408,10 @@ async function showAdminMotors(functionId) {
         )}
     `;
 
+    /* =====================================================
+       AJOUT D'UN MOTEUR
+       ===================================================== */
+
     const addButton =
         document.getElementById(
             "addMotorBtn"
@@ -2404,12 +2428,14 @@ async function showAdminMotors(functionId) {
         addButton.addEventListener(
             "click",
             () => {
-                showMotorForm(
-                    functionId
-                );
+                showMotorForm(functionId);
             }
         );
     }
+
+    /* =====================================================
+       MODIFICATION D'UN MOTEUR
+       ===================================================== */
 
     contentArea.querySelectorAll(
         "[data-edit-motor]"
@@ -2437,11 +2463,44 @@ async function showAdminMotors(functionId) {
             }
         );
     });
+
+    /* =====================================================
+       SUPPRESSION D'UN MOTEUR
+       NOUVEAUTE V1.7.9
+       ===================================================== */
+
+    contentArea.querySelectorAll(
+        "[data-delete-motor]"
+    ).forEach(button => {
+        button.addEventListener(
+            "click",
+            async () => {
+                const motorId = positiveId(
+                    button.dataset.deleteMotor
+                );
+
+                if (!motorId) return;
+
+                const selectedMotor =
+                    motors.find(
+                        item =>
+                            Number(item.id) ===
+                            motorId
+                    );
+
+                if (!selectedMotor) return;
+
+                await deleteAdminMotor(
+                    functionId,
+                    selectedMotor
+                );
+            }
+        );
+    });
 }
 
 /* ============================================================
    28. FORMULAIRE CREATE / UPDATE MOTEUR
-   NOUVEAUTÉ V1.7.8
    ============================================================ */
 
 function showMotorForm(
@@ -2651,7 +2710,166 @@ function showMotorForm(
 }
 
 /* ============================================================
-   29. JOURNAL D'ACTIVITÉ
+   29. DELETE CONTROLE DES MOTEURS
+   NOUVEAUTE V1.7.9
+
+   DELETE /admin/motors/:id
+
+   ============================================================ */
+
+async function deleteAdminMotor(
+    functionId,
+    selectedMotor
+) {
+    const motorId =
+        positiveId(selectedMotor.id);
+
+    if (!motorId) return;
+
+    /* --------------------------------------------------------
+       CONFIRMATION ADMINISTRATEUR
+       -------------------------------------------------------- */
+
+    const confirmed = window.confirm(
+        "SUPPRESSION D'UN MOTEUR\n\n" +
+        "Nom : " +
+        selectedMotor.name + "\n\n" +
+        "Identifiant moteur : " +
+        motorId + "\n\n" +
+        "Cette opération est définitive.\n\n" +
+        "La suppression sera refusée si le moteur " +
+        "possède des composants techniques, " +
+        "des photos ou des outillages associés.\n\n" +
+        "Confirmer la suppression ?"
+    );
+
+    if (!confirmed) return;
+
+    /* --------------------------------------------------------
+       BOUTON TEMPORAIREMENT DESACTIVE
+       -------------------------------------------------------- */
+
+    const button = contentArea.querySelector(
+        `[data-delete-motor="${motorId}"]`
+    );
+
+    if (button) {
+        button.disabled = true;
+        button.textContent = "Suppression...";
+    }
+
+    try {
+        /* ----------------------------------------------------
+           APPEL DU WORKER V1.7.9
+           ---------------------------------------------------- */
+
+        const result = await adminRequest(
+            `/admin/motors/${motorId}`,
+            "DELETE"
+        );
+
+        if (!result.success) {
+            throw new Error(
+                result.error ||
+                "Suppression non confirmée"
+            );
+        }
+
+        if (
+            Number(result.deleted_id) !== motorId
+        ) {
+            throw new Error(
+                "Identifiant de suppression incorrect."
+            );
+        }
+
+        /* ----------------------------------------------------
+           ACTUALISATION
+           ---------------------------------------------------- */
+
+        await showAdminMotors(functionId);
+
+        showMessage(
+            `Le moteur "${selectedMotor.name}" ` +
+            `a été supprimé avec succès.` +
+            (
+                result.audit_logged
+                    ? " Opération journalisée."
+                    : " Journalisation non confirmée."
+            ),
+            result.audit_logged
+                ? "success"
+                : "error",
+            "motorMessage"
+        );
+
+    } catch (error) {
+        console.error(
+            "MEKA MOTOR DELETE ERROR :",
+            error
+        );
+
+        let message = error.message;
+
+        /* ----------------------------------------------------
+           REFUS POUR DEPENDANCES
+           ---------------------------------------------------- */
+
+        if (
+            error.status === 409 &&
+            error.details?.linked
+        ) {
+            const linked =
+                error.details.linked;
+
+            const dependencies = [
+                ["Codeurs", linked.encoders_count],
+                ["Compartiments", linked.compartments_count],
+                ["Limit switch", linked.limit_switches_count],
+                ["Capteurs", linked.sensors_count],
+                ["Photos", linked.photos_count],
+                ["Outillages", linked.tools_count]
+            ];
+
+            const existingDependencies =
+                dependencies.filter(
+                    ([, count]) =>
+                        Number(count || 0) > 0
+                );
+
+            if (existingDependencies.length) {
+                message += "\nDépendances détectées :\n";
+
+                message += existingDependencies
+                    .map(
+                        ([name, count]) =>
+                            `${name} : ${count}`
+                    )
+                    .join("\n");
+            }
+        }
+
+        showMessage(
+            message,
+            "error",
+            "motorMessage"
+        );
+
+    } finally {
+        const currentButton =
+            contentArea.querySelector(
+                `[data-delete-motor="${motorId}"]`
+            );
+
+        if (currentButton) {
+            currentButton.disabled = false;
+            currentButton.textContent = "Supprimer";
+        }
+    }
+}
+
+/* ============================================================
+   30. JOURNAL D'ACTIVITE
    ============================================================ */
 
 async function showAdminActivity() {
@@ -3023,7 +3241,7 @@ function showActivityDetails(item) {
 }
 
 /* ============================================================
-   30. RECHERCHE
+   31. RECHERCHE
    ============================================================ */
 
 async function showSearch(query) {
@@ -3097,7 +3315,7 @@ async function showSearch(query) {
 }
 
 /* ============================================================
-   31. DOCUMENTS
+   32. DOCUMENTS
    ============================================================ */
 
 function showDocuments() {
@@ -3129,7 +3347,7 @@ function showDocuments() {
 }
 
 /* ============================================================
-   32. FORMATIONS
+   33. FORMATIONS
    ============================================================ */
 
 function showTrainings() {
@@ -3161,7 +3379,7 @@ function showTrainings() {
 }
 
 /* ============================================================
-   33. À PROPOS
+   34. A PROPOS
    ============================================================ */
 
 function showAbout() {
@@ -3185,8 +3403,7 @@ function showAbout() {
 }
 
 /* ============================================================
-   34. ROUTEUR PRINCIPAL
-   V1.7.8 : ROUTE ADMINISTRATION MOTEURS
+   35. ROUTEUR PRINCIPAL
    ============================================================ */
 
 async function renderRoute() {
@@ -3210,7 +3427,7 @@ async function renderRoute() {
             return;
         }
 
-        /* CATÉGORIES */
+        /* CATEGORIES */
 
         if (parts[0] === "category") {
             await loadCategory(parts[1]);
@@ -3278,7 +3495,7 @@ async function renderRoute() {
             return;
         }
 
-        /* ÉQUIPEMENT SUPPORT */
+        /* EQUIPEMENT SUPPORT */
 
         if (
             parts[0] ===
@@ -3391,7 +3608,7 @@ async function renderRoute() {
             return;
         }
 
-        /* À PROPOS */
+        /* A PROPOS */
 
         if (parts[0] === "apropos") {
             showAbout();
@@ -3408,7 +3625,7 @@ async function renderRoute() {
 }
 
 /* ============================================================
-   35. BOUTON ADMIN / SE DÉCONNECTER
+   36. BOUTON ADMIN / SE DECONNECTER
    ============================================================ */
 
 if (adminBtn) {
@@ -3429,7 +3646,7 @@ if (adminBtn) {
 }
 
 /* ============================================================
-   36. BARRE DE RECHERCHE
+   37. BARRE DE RECHERCHE
    ============================================================ */
 
 document.getElementById(
@@ -3458,7 +3675,7 @@ document.getElementById(
 );
 
 /* ============================================================
-   37. AGRANDISSEMENT DES PHOTOS
+   38. AGRANDISSEMENT DES PHOTOS
    ============================================================ */
 
 document.addEventListener(
@@ -3508,7 +3725,7 @@ document.addEventListener(
 );
 
 /* ============================================================
-   38. INITIALISATION
+   39. INITIALISATION
    ============================================================ */
 
 window.addEventListener(
@@ -3522,6 +3739,8 @@ renderRoute();
 
 /* ============================================================
    FIN DU FICHIER APP.JS
+
    MEKA RTG & STS
-   FRONTEND V1.7.8
+   FRONTEND V1.7.9 CORRIGE
+
    ============================================================ */
