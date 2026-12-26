@@ -1,6 +1,6 @@
 /* ============================================================
    MEKA RTG & STS
-   FRONTEND V1.8.1 - GESTION DES CODEURS
+   FRONTEND V1.9.0 - GESTION DES CODEURS
 
    Base : Frontend V1.7.8 fonctionnel
    Backend : Cloudflare Worker V1.7.9
@@ -2338,6 +2338,7 @@ async function showAdminMotors(functionId) {
                             </a>
 
                             <a class="admin-button" href="#/admin/motors/${motor.id}/encoders">Gérer les codeurs</a>
+                            <a class="admin-button" href="#/admin/motors/${motor.id}/motor-sensors">Gérer les capteurs moteurs</a>
                             <button
                                 type="button"
                                 class="delete-engine-button"
@@ -3462,6 +3463,61 @@ function showEncoderForm(motorId, existing = null) {
     });
 }
 
+/* Administration des capteurs moteurs V1.8.1 : GET, CREATE, UPDATE, DELETE. */
+async function showAdminMotorSensors(motorId) {
+    if (!motorId || !adminSessionToken) throw new Error("Session administrateur requise");
+    const response = await adminRequest(`/admin/motors/${motorId}/motor-sensors`);
+    const sensors = response.sensors || [];
+    contentArea.innerHTML = `<h1>Gérer les capteurs moteurs du moteur #${motorId}</h1>
+      <a href="#/admin/functions/${response.motor.function_id}/motors" class="admin-button">Retour aux moteurs</a>
+      <button type="button" id="addSensorBtn" class="admin-button">Ajouter un capteur</button>
+      <div id="sensorFormContainer"></div>
+      ${sensors.length ? sensors.map(e => `<article class="component">
+        <h3>${escapeHTML(e.name)} (ID ${escapeHTML(e.id)})</h3>
+        <p>${escapeHTML(e.description || "")}</p>
+        <button type="button" class="admin-button" data-edit-sensor="${e.id}">Modifier</button>
+        <button type="button" class="delete-engine-button" data-delete-sensor="${e.id}">Supprimer</button>
+      </article>`).join("") : `<p>Aucun capteur enregistré.</p>`}`;
+    document.getElementById("addSensorBtn").addEventListener("click", () => showMotorSensorForm(motorId));
+    contentArea.querySelectorAll("[data-edit-sensor]").forEach(button => button.addEventListener("click", () => {
+        const sensor = sensors.find(e => Number(e.id) === Number(button.dataset.editSensor));
+        if (sensor) showMotorSensorForm(motorId, sensor);
+    }));
+    contentArea.querySelectorAll("[data-delete-sensor]").forEach(button => button.addEventListener("click", async () => {
+        const sensor = sensors.find(e => Number(e.id) === Number(button.dataset.deleteSensor));
+        if (!sensor) return;
+        if (!confirm(`Supprimer définitivement le capteur ${sensor.name} (ID ${sensor.id}) ?`)) return;
+        try {
+            await adminRequest(`/admin/motor-sensors/${sensor.id}`, "DELETE");
+            await showAdminMotorSensors(motorId);
+        } catch (error) { alert(error.message || "Suppression impossible"); }
+    }));
+}
+function showMotorSensorForm(motorId, existing = null) {
+    const container = document.getElementById("sensorFormContainer");
+    if (!container) return;
+    container.innerHTML = `<form id="sensorForm"><h3>${existing ? "Modifier le capteur" : "Nouveau capteur"}</h3>
+      <label>Nom du capteur <input name="name" required maxlength="120" value="${escapeHTML(existing?.name || "")}"></label>
+      <label>Description <textarea name="description" maxlength="5000">${escapeHTML(existing?.description || "")}</textarea></label>
+      <button type="submit" class="admin-button">Enregistrer</button>
+      <button type="button" id="cancelSensorBtn">Annuler</button>
+      <p id="sensorFormStatus" role="status"></p></form>`;
+    document.getElementById("cancelSensorBtn").addEventListener("click", () => { container.innerHTML = ""; });
+    document.getElementById("sensorForm").addEventListener("submit", async event => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const name = form.elements.name.value.trim();
+        const description = form.elements.description.value.trim();
+        if (!name) return;
+        const status = document.getElementById("sensorFormStatus");
+        try {
+            const path = existing ? `/admin/motor-sensors/${existing.id}` : `/admin/motors/${motorId}/motor-sensors`;
+            await adminRequest(path, existing ? "PUT" : "POST", {name, description});
+            await showAdminMotorSensors(motorId);
+        } catch (error) { status.textContent = error.message || "Enregistrement impossible"; }
+    });
+}
+
 async function renderRoute() {
     if (!contentArea) return;
 
@@ -3572,6 +3628,12 @@ async function renderRoute() {
         /* ADMINISTRATION */
 
         if (parts[0] === "admin") {
+            if (parts[1] === "motors" && parts[3] === "motor-sensors" && parts.length === 4) {
+                const motorId = positiveId(parts[2]);
+                if (!motorId) throw new Error("Identifiant moteur invalide");
+                await showAdminMotorSensors(motorId);
+                return;
+            }
             if (parts[1] === "motors" && parts[3] === "encoders" && parts.length === 4) {
                 const motorId = positiveId(parts[2]);
                 if (!motorId) throw new Error("Identifiant moteur invalide");
