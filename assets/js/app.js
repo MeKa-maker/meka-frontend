@@ -3724,3 +3724,394 @@ function showTrainings() {
 
             ${createLink(
                 "#/category/
+RTG",
+                "Formations RTG"
+            )}
+
+            ${createLink(
+                "#/category/STS",
+                "Formations STS"
+            )}
+        </div>
+    `;
+}
+
+/* ============================================================
+   36. A PROPOS
+   ============================================================ */
+
+function showAbout() {
+    updateBreadcrumb([
+        ["Accueil", "#/"],
+        ["À propos"]
+    ]);
+
+    contentArea.innerHTML = `
+        <section class="panel">
+            <h1>À propos de MEKA</h1>
+
+            <p>
+                MEKA RTG & STS est une plateforme
+                de connaissances techniques destinée
+                aux techniciens intervenant sur
+                les engins portuaires RTG et STS.
+            </p>
+        </section>
+    `;
+}
+
+/* ============================================================
+   37. ROUTEUR PRINCIPAL
+   V1.8.0 : ADMINISTRATION DES CODEURS
+   ============================================================ */
+
+async function renderRoute() {
+    if (!contentArea) return;
+
+    const hash =
+        location.hash || "#/";
+
+    const route = hash.startsWith("#/")
+        ? hash.slice(2)
+        : "";
+
+    const parts =
+        route.split("/").filter(Boolean);
+
+    try {
+
+        /* ACCUEIL */
+
+        if (!parts.length) {
+            showHome();
+            return;
+        }
+
+        /* CATEGORIES */
+
+        if (parts[0] === "category") {
+            await loadCategory(parts[1]);
+            return;
+        }
+
+        /* TYPE D'ENGIN */
+
+        if (parts[0] === "engine") {
+            const id = positiveId(parts[1]);
+
+            if (!id) {
+                throw new Error(
+                    "Identifiant invalide"
+                );
+            }
+
+            await loadEngine(id);
+            return;
+        }
+
+        /* FONCTION */
+
+        if (parts[0] === "function") {
+            const id = positiveId(parts[1]);
+
+            if (!id) {
+                throw new Error(
+                    "Identifiant invalide"
+                );
+            }
+
+            await loadFunction(id);
+            return;
+        }
+
+        /* MOTEUR PUBLIC */
+
+        if (parts[0] === "motor") {
+            const id = positiveId(parts[1]);
+
+            if (!id) {
+                throw new Error(
+                    "Identifiant invalide"
+                );
+            }
+
+            await loadMotor(id);
+            return;
+        }
+
+        /* COMPOSANT */
+
+        if (parts[0] === "component") {
+            const type = parts[1];
+            const id = positiveId(parts[2]);
+
+            if (!id) {
+                throw new Error(
+                    "Composant invalide"
+                );
+            }
+
+            await loadComponent(type, id);
+            return;
+        }
+
+        /* EQUIPEMENT SUPPORT */
+
+        if (
+            parts[0] === "support-equipment"
+        ) {
+            const id = positiveId(parts[1]);
+
+            if (!id) {
+                throw new Error(
+                    "Équipement support invalide"
+                );
+            }
+
+            await loadSupportEquipment(id);
+            return;
+        }
+
+        /* ADMINISTRATION */
+
+        if (parts[0] === "admin") {
+
+            /* GESTION DES CODEURS V1.8.0 */
+
+            if (
+                parts[1] === "motors" &&
+                parts[3] === "encoders" &&
+                parts.length === 4
+            ) {
+                const motorId =
+                    positiveId(parts[2]);
+
+                if (!motorId) {
+                    throw new Error(
+                        "Identifiant de moteur invalide"
+                    );
+                }
+
+                await showAdminEncoders(motorId);
+                return;
+            }
+
+            /* GESTION DES MOTEURS */
+
+            if (
+                parts[1] === "functions" &&
+                parts[3] === "motors" &&
+                parts.length === 4
+            ) {
+                const functionId =
+                    positiveId(parts[2]);
+
+                if (!functionId) {
+                    throw new Error(
+                        "Identifiant de fonction invalide"
+                    );
+                }
+
+                await showAdminMotors(functionId);
+                return;
+            }
+
+            /* GESTION DES FONCTIONS */
+
+            if (
+                parts[1] === "engines" &&
+                parts[3] === "functions" &&
+                parts.length === 4
+            ) {
+                const engineId =
+                    positiveId(parts[2]);
+
+                if (!engineId) {
+                    throw new Error(
+                        "Identifiant d'engin invalide"
+                    );
+                }
+
+                await showAdminFunctions(engineId);
+                return;
+            }
+
+            /* GESTION DES TYPES D'ENGINS */
+
+            if (parts[1] === "engines") {
+                await showAdminEngines();
+                return;
+            }
+
+            /* JOURNAL D'ACTIVITE */
+
+            if (parts[1] === "activity") {
+                await showAdminActivity();
+                return;
+            }
+
+            /* TABLEAU DE BORD */
+
+            await showAdminDashboard();
+            return;
+        }
+
+        /* RECHERCHE */
+
+        if (parts[0] === "search") {
+            const query = decodeURIComponent(
+                parts.slice(1).join("/")
+            );
+
+            await showSearch(query);
+            return;
+        }
+
+        /* DOCUMENTS */
+
+        if (parts[0] === "documents") {
+            showDocuments();
+            return;
+        }
+
+        /* FORMATIONS */
+
+        if (parts[0] === "formations") {
+            showTrainings();
+            return;
+        }
+
+        /* A PROPOS */
+
+        if (parts[0] === "apropos") {
+            showAbout();
+            return;
+        }
+
+        throw new Error(
+            "Écran introuvable"
+        );
+
+    } catch (error) {
+        renderError(error);
+    }
+}
+
+/* ============================================================
+   38. BOUTON ADMIN / SE DECONNECTER
+   ============================================================ */
+
+if (adminBtn) {
+    adminBtn.addEventListener(
+        "click",
+        async () => {
+            if (
+                adminSessionToken &&
+                !adminSessionIsExpired()
+            ) {
+                await logoutAdmin();
+            } else {
+                updateAdminHeaderButton();
+                openAdminLogin();
+            }
+        }
+    );
+}
+
+/* ============================================================
+   39. BARRE DE RECHERCHE
+   ============================================================ */
+
+document.getElementById(
+    "searchForm"
+)?.addEventListener(
+    "submit",
+    event => {
+        event.preventDefault();
+
+        const input =
+            document.getElementById(
+                "searchInput"
+            );
+
+        if (!input) return;
+
+        const query =
+            input.value.trim();
+
+        if (query) {
+            location.hash =
+                "#/search/" +
+                encodeURIComponent(query);
+        }
+    }
+);
+
+/* ============================================================
+   40. AGRANDISSEMENT DES PHOTOS
+   ============================================================ */
+
+document.addEventListener(
+    "click",
+    event => {
+        const button =
+            event.target.closest(
+                "[data-photo]"
+            );
+
+        if (
+            !button ||
+            !photoModal
+        ) {
+            return;
+        }
+
+        const image =
+            document.getElementById(
+                "largePhoto"
+            );
+
+        const caption =
+            document.getElementById(
+                "photoCaption"
+            );
+
+        if (
+            !image ||
+            !caption
+        ) {
+            return;
+        }
+
+        image.src =
+            button.dataset.photo;
+
+        image.alt =
+            button.dataset.caption ||
+            "Photo technique";
+
+        caption.textContent =
+            button.dataset.caption || "";
+
+        photoModal.showModal();
+    }
+);
+
+/* ============================================================
+   41. INITIALISATION
+   ============================================================ */
+
+window.addEventListener(
+    "hashchange",
+    renderRoute
+);
+
+updateAdminHeaderButton();
+
+renderRoute();
+
+/* ============================================================
+   FIN DU FICHIER APP.JS
+   MEKA RTG & STS
+   FRONTEND V1.8.0
+   ============================================================ */
