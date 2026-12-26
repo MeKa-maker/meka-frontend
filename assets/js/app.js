@@ -1,6 +1,6 @@
 /* ============================================================
    MEKA RTG & STS
-   FRONTEND V1.9.0 - GESTION DES CODEURS
+   FRONTEND V1.10.0 - GESTION DES CODEURS
 
    Base : Frontend V1.7.8 fonctionnel
    Backend : Cloudflare Worker V1.7.9
@@ -2339,6 +2339,7 @@ async function showAdminMotors(functionId) {
 
                             <a class="admin-button" href="#/admin/motors/${motor.id}/encoders">Gérer les codeurs</a>
                             <a class="admin-button" href="#/admin/motors/${motor.id}/motor-sensors">Gérer les capteurs moteurs</a>
+                            <a class="admin-button" href="#/admin/motors/${motor.id}/motor-limit-switches">Gérer les fins de course moteurs</a>
                             <button
                                 type="button"
                                 class="delete-engine-button"
@@ -3518,6 +3519,60 @@ function showMotorSensorForm(motorId, existing = null) {
     });
 }
 
+async function showAdminMotorLimitSwitches(motorId) {
+    if (!motorId || !adminSessionToken) throw new Error("Session administrateur requise");
+    const response = await adminRequest(`/admin/motors/${motorId}/motor-limit-switches`);
+    const limitSwitches = response.limit_switches || [];
+    contentArea.innerHTML = `<h1>Gérer les fins de course moteurs du moteur #${motorId}</h1>
+      <a href="#/admin/functions/${response.motor.function_id}/motors" class="admin-button">Retour aux moteurs</a>
+      <button type="button" id="addLimitSwitchBtn" class="admin-button">Ajouter un fin de course</button>
+      <div id="limitSwitchFormContainer"></div>
+      ${limitSwitches.length ? limitSwitches.map(e => `<article class="component">
+        <h3>${escapeHTML(e.name)} (ID ${escapeHTML(e.id)})</h3>
+        <p>${escapeHTML(e.description || "")}</p>
+        <button type="button" class="admin-button" data-edit-limitSwitch="${e.id}">Modifier</button>
+        <button type="button" class="delete-engine-button" data-delete-limitSwitch="${e.id}">Supprimer</button>
+      </article>`).join("") : `<p>Aucun fin de course enregistré.</p>`}`;
+    document.getElementById("addLimitSwitchBtn").addEventListener("click", () => showMotorLimitSwitchForm(motorId));
+    contentArea.querySelectorAll("[data-edit-limitSwitch]").forEach(button => button.addEventListener("click", () => {
+        const limitSwitch = limitSwitches.find(e => Number(e.id) === Number(button.dataset.editLimitSwitch));
+        if (limitSwitch) showMotorLimitSwitchForm(motorId, limitSwitch);
+    }));
+    contentArea.querySelectorAll("[data-delete-limitSwitch]").forEach(button => button.addEventListener("click", async () => {
+        const limitSwitch = limitSwitches.find(e => Number(e.id) === Number(button.dataset.deleteLimitSwitch));
+        if (!limitSwitch) return;
+        if (!confirm(`Supprimer définitivement le fin de course ${limitSwitch.name} (ID ${limitSwitch.id}) ?`)) return;
+        try {
+            await adminRequest(`/admin/motor-limit-switches/${limitSwitch.id}`, "DELETE");
+            await showAdminMotorLimitSwitches(motorId);
+        } catch (error) { alert(error.message || "Suppression impossible"); }
+    }));
+}
+function showMotorLimitSwitchForm(motorId, existing = null) {
+    const container = document.getElementById("limitSwitchFormContainer");
+    if (!container) return;
+    container.innerHTML = `<form id="limitSwitchForm"><h3>${existing ? "Modifier le fin de course" : "Nouveau fin de course"}</h3>
+      <label>Nom du fin de course <input name="name" required maxlength="120" value="${escapeHTML(existing?.name || "")}"></label>
+      <label>Description <textarea name="description" maxlength="5000">${escapeHTML(existing?.description || "")}</textarea></label>
+      <button type="submit" class="admin-button">Enregistrer</button>
+      <button type="button" id="cancelLimitSwitchBtn">Annuler</button>
+      <p id="limitSwitchFormStatus" role="status"></p></form>`;
+    document.getElementById("cancelLimitSwitchBtn").addEventListener("click", () => { container.innerHTML = ""; });
+    document.getElementById("limitSwitchForm").addEventListener("submit", async event => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const name = form.elements.name.value.trim();
+        const description = form.elements.description.value.trim();
+        if (!name) return;
+        const status = document.getElementById("limitSwitchFormStatus");
+        try {
+            const path = existing ? `/admin/motor-limit-switches/${existing.id}` : `/admin/motors/${motorId}/motor-limit-switches`;
+            await adminRequest(path, existing ? "PUT" : "POST", {name, description});
+            await showAdminMotorLimitSwitches(motorId);
+        } catch (error) { status.textContent = error.message || "Enregistrement impossible"; }
+    });
+}
+
 async function renderRoute() {
     if (!contentArea) return;
 
@@ -3628,6 +3683,12 @@ async function renderRoute() {
         /* ADMINISTRATION */
 
         if (parts[0] === "admin") {
+            if (parts[1] === "motors" && parts[3] === "motor-limit-switches" && parts.length === 4) {
+                const motorId = positiveId(parts[2]);
+                if (!motorId) throw new Error("Identifiant moteur invalide");
+                await showAdminMotorLimitSwitches(motorId);
+                return;
+            }
             if (parts[1] === "motors" && parts[3] === "motor-sensors" && parts.length === 4) {
                 const motorId = positiveId(parts[2]);
                 if (!motorId) throw new Error("Identifiant moteur invalide");
