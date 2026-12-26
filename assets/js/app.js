@@ -1,43 +1,27 @@
 /* ============================================================
    MEKA RTG & STS
-   FRONTEND V1.8.0
+   FRONTEND V1.8.0 - GESTION DES CODEURS
 
-   Cloudflare Pages
-   Cloudflare Worker V1.8.0
-   Cloudflare D1
-
-   BASE : FRONTEND V1.7.9 CORRIGE
+   Base : Frontend V1.7.8 fonctionnel
+   Backend : Cloudflare Worker V1.7.9
 
    CONSULTATION PUBLIQUE
    - RTG / STS
    - Fonctions principales et support
-   - Moteurs
-   - Codeurs
-   - Capteurs
-   - Limit switch
-   - Compartiments moteur
-   - Photos
-   - Documents
-   - Outillages
-   - Recherche
-   - Formations
+   - Moteurs et composants techniques
+   - Photos, documents et outillages
+   - Recherche et formations
 
    ADMINISTRATION
-   - Authentification
-   - Sessions administrateur
-   - Types d'engins : CREATE / UPDATE / DELETE
-   - Fonctions : CREATE / UPDATE / DELETE
-   - Moteurs : GET / CREATE / UPDATE / DELETE
-   - Codeurs : GET / CREATE
+   - Authentification et sessions
+   - CREATE / UPDATE / DELETE types d'engins
+   - CREATE / UPDATE / DELETE fonctions
+   - GET / CREATE / UPDATE / DELETE moteurs
    - Journal d'activité
    - Déconnexion
 
-   NOUVEAUTE V1.8.0
-   - Gestion administrative des codeurs
-   - GET /admin/motors/:id/encoders
-   - POST /admin/motors/:id/encoders
-
-   UPDATE et DELETE codeurs non activés.
+   NOUVEAUTE V1.7.9
+   - Suppression contrôlée des moteurs
 
    ============================================================ */
 
@@ -49,8 +33,6 @@
 
 const API_BASE =
     "https://meka-rtg-sts.kauljeancharles.workers.dev";
-
-const FRONTEND_VERSION = "V1.8.0";
 
 const contentArea =
     document.getElementById("contentArea");
@@ -2263,7 +2245,7 @@ async function deleteAdminFunction(
 
 /* ============================================================
    27. ADMINISTRATION DES MOTEURS
-   V1.8.0
+   V1.7.9
 
    GET    /admin/functions/:id/motors
    POST   /admin/functions/:id/motors
@@ -2355,13 +2337,7 @@ async function showAdminMotors(functionId) {
                                 Consulter la fiche
                             </a>
 
-                            <a
-                                class="admin-button"
-                                href="#/admin/motors/${motor.id}/encoders"
-                            >
-                                Gérer les codeurs
-                            </a>
-
+                            <a class="admin-button" href="#/admin/motors/${motor.id}/encoders">Gérer les codeurs</a>
                             <button
                                 type="button"
                                 class="delete-engine-button"
@@ -2491,6 +2467,7 @@ async function showAdminMotors(functionId) {
 
     /* =====================================================
        SUPPRESSION D'UN MOTEUR
+       NOUVEAUTE V1.7.9
        ===================================================== */
 
     contentArea.querySelectorAll(
@@ -2735,6 +2712,10 @@ function showMotorForm(
 
 /* ============================================================
    29. DELETE CONTROLE DES MOTEURS
+   NOUVEAUTE V1.7.9
+
+   DELETE /admin/motors/:id
+
    ============================================================ */
 
 async function deleteAdminMotor(
@@ -2745,6 +2726,10 @@ async function deleteAdminMotor(
         positiveId(selectedMotor.id);
 
     if (!motorId) return;
+
+    /* --------------------------------------------------------
+       CONFIRMATION ADMINISTRATEUR
+       -------------------------------------------------------- */
 
     const confirmed = window.confirm(
         "SUPPRESSION D'UN MOTEUR\n\n" +
@@ -2761,6 +2746,10 @@ async function deleteAdminMotor(
 
     if (!confirmed) return;
 
+    /* --------------------------------------------------------
+       BOUTON TEMPORAIREMENT DESACTIVE
+       -------------------------------------------------------- */
+
     const button = contentArea.querySelector(
         `[data-delete-motor="${motorId}"]`
     );
@@ -2771,6 +2760,10 @@ async function deleteAdminMotor(
     }
 
     try {
+        /* ----------------------------------------------------
+           APPEL DU WORKER V1.7.9
+           ---------------------------------------------------- */
+
         const result = await adminRequest(
             `/admin/motors/${motorId}`,
             "DELETE"
@@ -2790,6 +2783,10 @@ async function deleteAdminMotor(
                 "Identifiant de suppression incorrect."
             );
         }
+
+        /* ----------------------------------------------------
+           ACTUALISATION
+           ---------------------------------------------------- */
 
         await showAdminMotors(functionId);
 
@@ -2814,6 +2811,10 @@ async function deleteAdminMotor(
         );
 
         let message = error.message;
+
+        /* ----------------------------------------------------
+           REFUS POUR DEPENDANCES
+           ---------------------------------------------------- */
 
         if (
             error.status === 409 &&
@@ -2869,359 +2870,7 @@ async function deleteAdminMotor(
 }
 
 /* ============================================================
-   30. ADMINISTRATION DES CODEURS
-   NOUVEAUTE V1.8.0
-
-   GET /admin/motors/:id/encoders
-   POST /admin/motors/:id/encoders
-
-   ============================================================ */
-
-async function showAdminEncoders(motorId) {
-    if (!await verifyAdminSession()) {
-        location.hash = "#/";
-        openAdminLogin();
-        return;
-    }
-
-    const result = await adminRequest(
-        `/admin/motors/${motorId}/encoders`
-    );
-
-    if (
-        !result.success ||
-        !result.motor ||
-        !Array.isArray(result.encoders)
-    ) {
-        throw new Error(
-            "Impossible de charger les codeurs."
-        );
-    }
-
-    const motor = result.motor;
-    const encoders = result.encoders;
-
-    updateBreadcrumb([
-        ["Accueil", "#/"],
-        ["Administration", "#/admin"],
-        [
-            "Types d'engins",
-            "#/admin/engines"
-        ],
-        [
-            "Fonctions",
-            `#/admin/engines/${motor.engine_type_id}/functions`
-        ],
-        [
-            "Moteurs",
-            `#/admin/functions/${motor.function_id}/motors`
-        ],
-        [
-            `Codeurs de ${motor.name}`
-        ]
-    ]);
-
-    const encoderCards = encoders.length
-        ? `
-            <div class="list-container">
-                ${encoders.map(encoder => `
-                    <article class="component">
-                        <h3>
-                            ${escapeHTML(encoder.name)}
-                        </h3>
-
-                        <p>
-                            ${escapeHTML(
-                                encoder.description ||
-                                "Aucune description"
-                            )}
-                        </p>
-
-                        <p>
-                            <small>
-                                Identifiant codeur :
-                                ${escapeHTML(encoder.id)}
-                            </small>
-                        </p>
-
-                        <p>
-                            <small>
-                                Date de création :
-                                ${escapeHTML(
-                                    formatDate(
-                                        encoder.created_at
-                                    )
-                                )}
-                            </small>
-                        </p>
-                    </article>
-                `).join("")}
-            </div>
-        `
-        : emptyMessage(
-            "Aucun codeur enregistré pour ce moteur."
-        );
-
-    contentArea.innerHTML = `
-        <h1>
-            Gérer les codeurs
-        </h1>
-
-        <p>
-            Type d'engin :
-            <strong>
-                ${escapeHTML(
-                    motor.engine_name ||
-                    "Non renseigné"
-                )}
-            </strong>
-        </p>
-
-        <p>
-            Fonction :
-            <strong>
-                ${escapeHTML(
-                    motor.function_name ||
-                    "Non renseignée"
-                )}
-            </strong>
-        </p>
-
-        <p>
-            Moteur :
-            <strong>
-                ${escapeHTML(motor.name)}
-            </strong>
-        </p>
-
-        <div class="admin-functions-toolbar">
-            <button
-                type="button"
-                id="addEncoderBtn"
-                class="admin-button"
-            >
-                Ajouter un codeur
-            </button>
-
-            <a
-                href="#/admin/functions/${motor.function_id}/motors"
-                class="tile"
-            >
-                Retour aux moteurs
-            </a>
-        </div>
-
-        <p
-            id="encoderMessage"
-            role="status"
-            aria-live="polite"
-        ></p>
-
-        <div id="encoderFormContainer"></div>
-
-        ${createPanel(
-            "Codeurs associés",
-            encoderCards
-        )}
-    `;
-
-    document.getElementById(
-        "addEncoderBtn"
-    ).addEventListener(
-        "click",
-        () => {
-            showEncoderForm(motorId);
-        }
-    );
-}
-
-/* ============================================================
-   31. FORMULAIRE CREATE CODEUR
-   NOUVEAUTE V1.8.0
-   ============================================================ */
-
-function showEncoderForm(motorId) {
-    const container =
-        document.getElementById(
-            "encoderFormContainer"
-        );
-
-    if (!container) return;
-
-    container.innerHTML = `
-        <section class="panel">
-            <h2>
-                Ajouter un codeur
-            </h2>
-
-            <form
-                id="adminEncoderForm"
-                class="admin-function-form"
-            >
-                <label for="encoderName">
-                    Nom du codeur
-                </label>
-
-                <input
-                    id="encoderName"
-                    type="text"
-                    maxlength="120"
-                    required
-                >
-
-                <label for="encoderDescription">
-                    Description technique
-                </label>
-
-                <textarea
-                    id="encoderDescription"
-                    maxlength="5000"
-                ></textarea>
-
-                <div class="admin-functions-toolbar">
-                    <button
-                        type="submit"
-                        class="admin-button"
-                    >
-                        Enregistrer
-                    </button>
-
-                    <button
-                        type="button"
-                        id="cancelEncoderForm"
-                    >
-                        Annuler
-                    </button>
-                </div>
-
-                <p
-                    id="encoderFormError"
-                    class="error"
-                    role="alert"
-                    hidden
-                ></p>
-            </form>
-        </section>
-    `;
-
-    const form =
-        document.getElementById(
-            "adminEncoderForm"
-        );
-
-    const nameInput =
-        document.getElementById(
-            "encoderName"
-        );
-
-    const descriptionInput =
-        document.getElementById(
-            "encoderDescription"
-        );
-
-    const errorBox =
-        document.getElementById(
-            "encoderFormError"
-        );
-
-    document.getElementById(
-        "cancelEncoderForm"
-    ).addEventListener(
-        "click",
-        () => {
-            container.innerHTML = "";
-        }
-    );
-
-    form.addEventListener(
-        "submit",
-        async event => {
-            event.preventDefault();
-
-            errorBox.hidden = true;
-            errorBox.textContent = "";
-
-            const name =
-                nameInput.value.trim();
-
-            const description =
-                descriptionInput.value.trim();
-
-            if (
-                !name ||
-                name.length > 120
-            ) {
-                errorBox.textContent =
-                    "Le nom du codeur est obligatoire.";
-
-                errorBox.hidden = false;
-                return;
-            }
-
-            if (description.length > 5000) {
-                errorBox.textContent =
-                    "La description est trop longue.";
-
-                errorBox.hidden = false;
-                return;
-            }
-
-            const submitButton =
-                form.querySelector(
-                    'button[type="submit"]'
-                );
-
-            submitButton.disabled = true;
-
-            try {
-                const result = await adminRequest(
-                    `/admin/motors/${motorId}/encoders`,
-                    "POST",
-                    {
-                        name,
-                        description
-                    }
-                );
-
-                if (!result.success) {
-                    throw new Error(
-                        result.error ||
-                        "Création du codeur impossible."
-                    );
-                }
-
-                await showAdminEncoders(motorId);
-
-                showMessage(
-                    result.audit_logged
-                        ? "Codeur ajouté avec succès. Opération journalisée."
-                        : "Codeur ajouté. Journalisation à vérifier.",
-                    result.audit_logged
-                        ? "success"
-                        : "error",
-                    "encoderMessage"
-                );
-
-            } catch (error) {
-                errorBox.textContent =
-                    error.message;
-
-                errorBox.hidden = false;
-                submitButton.disabled = false;
-            }
-        }
-    );
-
-    container.scrollIntoView({
-        behavior: "smooth",
-        block: "nearest"
-    });
-
-    nameInput.focus();
-}
-
-/* ============================================================
-   32. JOURNAL D'ACTIVITE
+   30. JOURNAL D'ACTIVITE
    ============================================================ */
 
 async function showAdminActivity() {
@@ -3593,7 +3242,7 @@ function showActivityDetails(item) {
 }
 
 /* ============================================================
-   33. RECHERCHE
+   31. RECHERCHE
    ============================================================ */
 
 async function showSearch(query) {
@@ -3667,7 +3316,7 @@ async function showSearch(query) {
 }
 
 /* ============================================================
-   34. DOCUMENTS
+   32. DOCUMENTS
    ============================================================ */
 
 function showDocuments() {
@@ -3699,7 +3348,7 @@ function showDocuments() {
 }
 
 /* ============================================================
-   35. FORMATIONS
+   33. FORMATIONS
    ============================================================ */
 
 function showTrainings() {
@@ -3723,12 +3372,6 @@ function showTrainings() {
             )}
 
             ${createLink(
-                "#/category/
-RTG",
-                "Formations RTG"
-            )}
-
-            ${createLink(
                 "#/category/STS",
                 "Formations STS"
             )}
@@ -3737,7 +3380,7 @@ RTG",
 }
 
 /* ============================================================
-   36. A PROPOS
+   34. A PROPOS
    ============================================================ */
 
 function showAbout() {
@@ -3761,9 +3404,42 @@ function showAbout() {
 }
 
 /* ============================================================
-   37. ROUTEUR PRINCIPAL
-   V1.8.0 : ADMINISTRATION DES CODEURS
+   35. ROUTEUR PRINCIPAL
    ============================================================ */
+
+/* Administration des codeurs V1.8.0 : consultation et creation uniquement. */
+async function showAdminEncoders(motorId) {
+    if (!motorId || !adminSessionToken) { throw new Error("Session administrateur requise"); }
+    const response = await adminRequest(`/admin/motors/${motorId}/encoders`, "GET");
+    const encoders = Array.isArray(response) ? response : (response.encoders || response.data || []);
+    contentArea.innerHTML = `<h1>Gérer les codeurs du moteur #${motorId}</h1>
+      <a href="javascript:history.back()" class="admin-button">Retour aux moteurs</a>
+      <button type="button" id="addEncoderBtn" class="admin-button">Ajouter un codeur</button>
+      <div id="encoderFormContainer"></div>
+      ${encoders.length ? encoders.map(e => `<article class="engine-card"><h3>${escapeHTML(e.name)}</h3><p>${escapeHTML(e.description || "")}</p><small>ID : ${escapeHTML(e.id)}</small></article>`).join("") : `<p>Aucun codeur enregistré.</p>`}`;
+    document.getElementById("addEncoderBtn").addEventListener("click", () => showEncoderForm(motorId));
+}
+function showEncoderForm(motorId) {
+    const container = document.getElementById("encoderFormContainer");
+    if (!container) return;
+    container.innerHTML = `<form id="encoderCreateForm"><h3>Nouveau codeur</h3>
+      <label>Nom du codeur <input name="name" required maxlength="200"></label>
+      <label>Description <textarea name="description"></textarea></label>
+      <button type="submit" class="admin-button">Enregistrer</button>
+      <p id="encoderFormStatus" role="status"></p></form>`;
+    document.getElementById("encoderCreateForm").addEventListener("submit", async event => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const name = form.elements.name.value.trim();
+        const description = form.elements.description.value.trim();
+        if (!name) return;
+        const status = document.getElementById("encoderFormStatus");
+        try {
+            await adminRequest(`/admin/motors/${motorId}/encoders`, "POST", {name, description});
+            await showAdminEncoders(motorId);
+        } catch (error) { status.textContent = error.message || "Enregistrement impossible"; }
+    });
+}
 
 async function renderRoute() {
     if (!contentArea) return;
@@ -3779,7 +3455,6 @@ async function renderRoute() {
         route.split("/").filter(Boolean);
 
     try {
-
         /* ACCUEIL */
 
         if (!parts.length) {
@@ -3858,7 +3533,8 @@ async function renderRoute() {
         /* EQUIPEMENT SUPPORT */
 
         if (
-            parts[0] === "support-equipment"
+            parts[0] ===
+            "support-equipment"
         ) {
             const id = positiveId(parts[1]);
 
@@ -3875,26 +3551,13 @@ async function renderRoute() {
         /* ADMINISTRATION */
 
         if (parts[0] === "admin") {
-
-            /* GESTION DES CODEURS V1.8.0 */
-
-            if (
-                parts[1] === "motors" &&
-                parts[3] === "encoders" &&
-                parts.length === 4
-            ) {
-                const motorId =
-                    positiveId(parts[2]);
-
-                if (!motorId) {
-                    throw new Error(
-                        "Identifiant de moteur invalide"
-                    );
-                }
-
+            if (parts[1] === "motors" && parts[3] === "encoders" && parts.length === 4) {
+                const motorId = positiveId(parts[2]);
+                if (!motorId) throw new Error("Identifiant moteur invalide");
                 await showAdminEncoders(motorId);
                 return;
             }
+
 
             /* GESTION DES MOTEURS */
 
@@ -3912,7 +3575,10 @@ async function renderRoute() {
                     );
                 }
 
-                await showAdminMotors(functionId);
+                await showAdminMotors(
+                    functionId
+                );
+
                 return;
             }
 
@@ -3932,18 +3598,21 @@ async function renderRoute() {
                     );
                 }
 
-                await showAdminFunctions(engineId);
+                await showAdminFunctions(
+                    engineId
+                );
+
                 return;
             }
 
-            /* GESTION DES TYPES D'ENGINS */
+            /* GESTION DES ENGINS */
 
             if (parts[1] === "engines") {
                 await showAdminEngines();
                 return;
             }
 
-            /* JOURNAL D'ACTIVITE */
+            /* JOURNAL */
 
             if (parts[1] === "activity") {
                 await showAdminActivity();
@@ -3998,7 +3667,7 @@ async function renderRoute() {
 }
 
 /* ============================================================
-   38. BOUTON ADMIN / SE DECONNECTER
+   36. BOUTON ADMIN / SE DECONNECTER
    ============================================================ */
 
 if (adminBtn) {
@@ -4019,7 +3688,7 @@ if (adminBtn) {
 }
 
 /* ============================================================
-   39. BARRE DE RECHERCHE
+   37. BARRE DE RECHERCHE
    ============================================================ */
 
 document.getElementById(
@@ -4048,7 +3717,7 @@ document.getElementById(
 );
 
 /* ============================================================
-   40. AGRANDISSEMENT DES PHOTOS
+   38. AGRANDISSEMENT DES PHOTOS
    ============================================================ */
 
 document.addEventListener(
@@ -4098,7 +3767,7 @@ document.addEventListener(
 );
 
 /* ============================================================
-   41. INITIALISATION
+   39. INITIALISATION
    ============================================================ */
 
 window.addEventListener(
@@ -4112,6 +3781,8 @@ renderRoute();
 
 /* ============================================================
    FIN DU FICHIER APP.JS
+
    MEKA RTG & STS
-   FRONTEND V1.8.0
+   FRONTEND V1.7.9 CORRIGE
+
    ============================================================ */
