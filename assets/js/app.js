@@ -1,27 +1,43 @@
 /* ============================================================
    MEKA RTG & STS
-   FRONTEND V1.7.9 CORRIGE
+   FRONTEND V1.8.0
 
-   Base : Frontend V1.7.8 fonctionnel
-   Backend : Cloudflare Worker V1.7.9
+   Cloudflare Pages
+   Cloudflare Worker V1.8.0
+   Cloudflare D1
+
+   BASE : FRONTEND V1.7.9 CORRIGE
 
    CONSULTATION PUBLIQUE
    - RTG / STS
    - Fonctions principales et support
-   - Moteurs et composants techniques
-   - Photos, documents et outillages
-   - Recherche et formations
+   - Moteurs
+   - Codeurs
+   - Capteurs
+   - Limit switch
+   - Compartiments moteur
+   - Photos
+   - Documents
+   - Outillages
+   - Recherche
+   - Formations
 
    ADMINISTRATION
-   - Authentification et sessions
-   - CREATE / UPDATE / DELETE types d'engins
-   - CREATE / UPDATE / DELETE fonctions
-   - GET / CREATE / UPDATE / DELETE moteurs
+   - Authentification
+   - Sessions administrateur
+   - Types d'engins : CREATE / UPDATE / DELETE
+   - Fonctions : CREATE / UPDATE / DELETE
+   - Moteurs : GET / CREATE / UPDATE / DELETE
+   - Codeurs : GET / CREATE
    - Journal d'activité
    - Déconnexion
 
-   NOUVEAUTE V1.7.9
-   - Suppression contrôlée des moteurs
+   NOUVEAUTE V1.8.0
+   - Gestion administrative des codeurs
+   - GET /admin/motors/:id/encoders
+   - POST /admin/motors/:id/encoders
+
+   UPDATE et DELETE codeurs non activés.
 
    ============================================================ */
 
@@ -33,6 +49,8 @@
 
 const API_BASE =
     "https://meka-rtg-sts.kauljeancharles.workers.dev";
+
+const FRONTEND_VERSION = "V1.8.0";
 
 const contentArea =
     document.getElementById("contentArea");
@@ -2245,7 +2263,7 @@ async function deleteAdminFunction(
 
 /* ============================================================
    27. ADMINISTRATION DES MOTEURS
-   V1.7.9
+   V1.8.0
 
    GET    /admin/functions/:id/motors
    POST   /admin/functions/:id/motors
@@ -2335,6 +2353,13 @@ async function showAdminMotors(functionId) {
                                 href="#/motor/${motor.id}"
                             >
                                 Consulter la fiche
+                            </a>
+
+                            <a
+                                class="admin-button"
+                                href="#/admin/motors/${motor.id}/encoders"
+                            >
+                                Gérer les codeurs
                             </a>
 
                             <button
@@ -2466,7 +2491,6 @@ async function showAdminMotors(functionId) {
 
     /* =====================================================
        SUPPRESSION D'UN MOTEUR
-       NOUVEAUTE V1.7.9
        ===================================================== */
 
     contentArea.querySelectorAll(
@@ -2711,10 +2735,6 @@ function showMotorForm(
 
 /* ============================================================
    29. DELETE CONTROLE DES MOTEURS
-   NOUVEAUTE V1.7.9
-
-   DELETE /admin/motors/:id
-
    ============================================================ */
 
 async function deleteAdminMotor(
@@ -2725,10 +2745,6 @@ async function deleteAdminMotor(
         positiveId(selectedMotor.id);
 
     if (!motorId) return;
-
-    /* --------------------------------------------------------
-       CONFIRMATION ADMINISTRATEUR
-       -------------------------------------------------------- */
 
     const confirmed = window.confirm(
         "SUPPRESSION D'UN MOTEUR\n\n" +
@@ -2745,10 +2761,6 @@ async function deleteAdminMotor(
 
     if (!confirmed) return;
 
-    /* --------------------------------------------------------
-       BOUTON TEMPORAIREMENT DESACTIVE
-       -------------------------------------------------------- */
-
     const button = contentArea.querySelector(
         `[data-delete-motor="${motorId}"]`
     );
@@ -2759,10 +2771,6 @@ async function deleteAdminMotor(
     }
 
     try {
-        /* ----------------------------------------------------
-           APPEL DU WORKER V1.7.9
-           ---------------------------------------------------- */
-
         const result = await adminRequest(
             `/admin/motors/${motorId}`,
             "DELETE"
@@ -2782,10 +2790,6 @@ async function deleteAdminMotor(
                 "Identifiant de suppression incorrect."
             );
         }
-
-        /* ----------------------------------------------------
-           ACTUALISATION
-           ---------------------------------------------------- */
 
         await showAdminMotors(functionId);
 
@@ -2810,10 +2814,6 @@ async function deleteAdminMotor(
         );
 
         let message = error.message;
-
-        /* ----------------------------------------------------
-           REFUS POUR DEPENDANCES
-           ---------------------------------------------------- */
 
         if (
             error.status === 409 &&
@@ -2869,7 +2869,359 @@ async function deleteAdminMotor(
 }
 
 /* ============================================================
-   30. JOURNAL D'ACTIVITE
+   30. ADMINISTRATION DES CODEURS
+   NOUVEAUTE V1.8.0
+
+   GET /admin/motors/:id/encoders
+   POST /admin/motors/:id/encoders
+
+   ============================================================ */
+
+async function showAdminEncoders(motorId) {
+    if (!await verifyAdminSession()) {
+        location.hash = "#/";
+        openAdminLogin();
+        return;
+    }
+
+    const result = await adminRequest(
+        `/admin/motors/${motorId}/encoders`
+    );
+
+    if (
+        !result.success ||
+        !result.motor ||
+        !Array.isArray(result.encoders)
+    ) {
+        throw new Error(
+            "Impossible de charger les codeurs."
+        );
+    }
+
+    const motor = result.motor;
+    const encoders = result.encoders;
+
+    updateBreadcrumb([
+        ["Accueil", "#/"],
+        ["Administration", "#/admin"],
+        [
+            "Types d'engins",
+            "#/admin/engines"
+        ],
+        [
+            "Fonctions",
+            `#/admin/engines/${motor.engine_type_id}/functions`
+        ],
+        [
+            "Moteurs",
+            `#/admin/functions/${motor.function_id}/motors`
+        ],
+        [
+            `Codeurs de ${motor.name}`
+        ]
+    ]);
+
+    const encoderCards = encoders.length
+        ? `
+            <div class="list-container">
+                ${encoders.map(encoder => `
+                    <article class="component">
+                        <h3>
+                            ${escapeHTML(encoder.name)}
+                        </h3>
+
+                        <p>
+                            ${escapeHTML(
+                                encoder.description ||
+                                "Aucune description"
+                            )}
+                        </p>
+
+                        <p>
+                            <small>
+                                Identifiant codeur :
+                                ${escapeHTML(encoder.id)}
+                            </small>
+                        </p>
+
+                        <p>
+                            <small>
+                                Date de création :
+                                ${escapeHTML(
+                                    formatDate(
+                                        encoder.created_at
+                                    )
+                                )}
+                            </small>
+                        </p>
+                    </article>
+                `).join("")}
+            </div>
+        `
+        : emptyMessage(
+            "Aucun codeur enregistré pour ce moteur."
+        );
+
+    contentArea.innerHTML = `
+        <h1>
+            Gérer les codeurs
+        </h1>
+
+        <p>
+            Type d'engin :
+            <strong>
+                ${escapeHTML(
+                    motor.engine_name ||
+                    "Non renseigné"
+                )}
+            </strong>
+        </p>
+
+        <p>
+            Fonction :
+            <strong>
+                ${escapeHTML(
+                    motor.function_name ||
+                    "Non renseignée"
+                )}
+            </strong>
+        </p>
+
+        <p>
+            Moteur :
+            <strong>
+                ${escapeHTML(motor.name)}
+            </strong>
+        </p>
+
+        <div class="admin-functions-toolbar">
+            <button
+                type="button"
+                id="addEncoderBtn"
+                class="admin-button"
+            >
+                Ajouter un codeur
+            </button>
+
+            <a
+                href="#/admin/functions/${motor.function_id}/motors"
+                class="tile"
+            >
+                Retour aux moteurs
+            </a>
+        </div>
+
+        <p
+            id="encoderMessage"
+            role="status"
+            aria-live="polite"
+        ></p>
+
+        <div id="encoderFormContainer"></div>
+
+        ${createPanel(
+            "Codeurs associés",
+            encoderCards
+        )}
+    `;
+
+    document.getElementById(
+        "addEncoderBtn"
+    ).addEventListener(
+        "click",
+        () => {
+            showEncoderForm(motorId);
+        }
+    );
+}
+
+/* ============================================================
+   31. FORMULAIRE CREATE CODEUR
+   NOUVEAUTE V1.8.0
+   ============================================================ */
+
+function showEncoderForm(motorId) {
+    const container =
+        document.getElementById(
+            "encoderFormContainer"
+        );
+
+    if (!container) return;
+
+    container.innerHTML = `
+        <section class="panel">
+            <h2>
+                Ajouter un codeur
+            </h2>
+
+            <form
+                id="adminEncoderForm"
+                class="admin-function-form"
+            >
+                <label for="encoderName">
+                    Nom du codeur
+                </label>
+
+                <input
+                    id="encoderName"
+                    type="text"
+                    maxlength="120"
+                    required
+                >
+
+                <label for="encoderDescription">
+                    Description technique
+                </label>
+
+                <textarea
+                    id="encoderDescription"
+                    maxlength="5000"
+                ></textarea>
+
+                <div class="admin-functions-toolbar">
+                    <button
+                        type="submit"
+                        class="admin-button"
+                    >
+                        Enregistrer
+                    </button>
+
+                    <button
+                        type="button"
+                        id="cancelEncoderForm"
+                    >
+                        Annuler
+                    </button>
+                </div>
+
+                <p
+                    id="encoderFormError"
+                    class="error"
+                    role="alert"
+                    hidden
+                ></p>
+            </form>
+        </section>
+    `;
+
+    const form =
+        document.getElementById(
+            "adminEncoderForm"
+        );
+
+    const nameInput =
+        document.getElementById(
+            "encoderName"
+        );
+
+    const descriptionInput =
+        document.getElementById(
+            "encoderDescription"
+        );
+
+    const errorBox =
+        document.getElementById(
+            "encoderFormError"
+        );
+
+    document.getElementById(
+        "cancelEncoderForm"
+    ).addEventListener(
+        "click",
+        () => {
+            container.innerHTML = "";
+        }
+    );
+
+    form.addEventListener(
+        "submit",
+        async event => {
+            event.preventDefault();
+
+            errorBox.hidden = true;
+            errorBox.textContent = "";
+
+            const name =
+                nameInput.value.trim();
+
+            const description =
+                descriptionInput.value.trim();
+
+            if (
+                !name ||
+                name.length > 120
+            ) {
+                errorBox.textContent =
+                    "Le nom du codeur est obligatoire.";
+
+                errorBox.hidden = false;
+                return;
+            }
+
+            if (description.length > 5000) {
+                errorBox.textContent =
+                    "La description est trop longue.";
+
+                errorBox.hidden = false;
+                return;
+            }
+
+            const submitButton =
+                form.querySelector(
+                    'button[type="submit"]'
+                );
+
+            submitButton.disabled = true;
+
+            try {
+                const result = await adminRequest(
+                    `/admin/motors/${motorId}/encoders`,
+                    "POST",
+                    {
+                        name,
+                        description
+                    }
+                );
+
+                if (!result.success) {
+                    throw new Error(
+                        result.error ||
+                        "Création du codeur impossible."
+                    );
+                }
+
+                await showAdminEncoders(motorId);
+
+                showMessage(
+                    result.audit_logged
+                        ? "Codeur ajouté avec succès. Opération journalisée."
+                        : "Codeur ajouté. Journalisation à vérifier.",
+                    result.audit_logged
+                        ? "success"
+                        : "error",
+                    "encoderMessage"
+                );
+
+            } catch (error) {
+                errorBox.textContent =
+                    error.message;
+
+                errorBox.hidden = false;
+                submitButton.disabled = false;
+            }
+        }
+    );
+
+    container.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest"
+    });
+
+    nameInput.focus();
+}
+
+/* ============================================================
+   32. JOURNAL D'ACTIVITE
    ============================================================ */
 
 async function showAdminActivity() {
@@ -3241,7 +3593,7 @@ function showActivityDetails(item) {
 }
 
 /* ============================================================
-   31. RECHERCHE
+   33. RECHERCHE
    ============================================================ */
 
 async function showSearch(query) {
@@ -3315,7 +3667,7 @@ async function showSearch(query) {
 }
 
 /* ============================================================
-   32. DOCUMENTS
+   34. DOCUMENTS
    ============================================================ */
 
 function showDocuments() {
@@ -3347,7 +3699,7 @@ function showDocuments() {
 }
 
 /* ============================================================
-   33. FORMATIONS
+   35. FORMATIONS
    ============================================================ */
 
 function showTrainings() {
@@ -3371,376 +3723,4 @@ function showTrainings() {
             )}
 
             ${createLink(
-                "#/category/STS",
-                "Formations STS"
-            )}
-        </div>
-    `;
-}
-
-/* ============================================================
-   34. A PROPOS
-   ============================================================ */
-
-function showAbout() {
-    updateBreadcrumb([
-        ["Accueil", "#/"],
-        ["À propos"]
-    ]);
-
-    contentArea.innerHTML = `
-        <section class="panel">
-            <h1>À propos de MEKA</h1>
-
-            <p>
-                MEKA RTG & STS est une plateforme
-                de connaissances techniques destinée
-                aux techniciens intervenant sur
-                les engins portuaires RTG et STS.
-            </p>
-        </section>
-    `;
-}
-
-/* ============================================================
-   35. ROUTEUR PRINCIPAL
-   ============================================================ */
-
-async function renderRoute() {
-    if (!contentArea) return;
-
-    const hash =
-        location.hash || "#/";
-
-    const route = hash.startsWith("#/")
-        ? hash.slice(2)
-        : "";
-
-    const parts =
-        route.split("/").filter(Boolean);
-
-    try {
-        /* ACCUEIL */
-
-        if (!parts.length) {
-            showHome();
-            return;
-        }
-
-        /* CATEGORIES */
-
-        if (parts[0] === "category") {
-            await loadCategory(parts[1]);
-            return;
-        }
-
-        /* TYPE D'ENGIN */
-
-        if (parts[0] === "engine") {
-            const id = positiveId(parts[1]);
-
-            if (!id) {
-                throw new Error(
-                    "Identifiant invalide"
-                );
-            }
-
-            await loadEngine(id);
-            return;
-        }
-
-        /* FONCTION */
-
-        if (parts[0] === "function") {
-            const id = positiveId(parts[1]);
-
-            if (!id) {
-                throw new Error(
-                    "Identifiant invalide"
-                );
-            }
-
-            await loadFunction(id);
-            return;
-        }
-
-        /* MOTEUR PUBLIC */
-
-        if (parts[0] === "motor") {
-            const id = positiveId(parts[1]);
-
-            if (!id) {
-                throw new Error(
-                    "Identifiant invalide"
-                );
-            }
-
-            await loadMotor(id);
-            return;
-        }
-
-        /* COMPOSANT */
-
-        if (parts[0] === "component") {
-            const type = parts[1];
-            const id = positiveId(parts[2]);
-
-            if (!id) {
-                throw new Error(
-                    "Composant invalide"
-                );
-            }
-
-            await loadComponent(type, id);
-            return;
-        }
-
-        /* EQUIPEMENT SUPPORT */
-
-        if (
-            parts[0] ===
-            "support-equipment"
-        ) {
-            const id = positiveId(parts[1]);
-
-            if (!id) {
-                throw new Error(
-                    "Équipement support invalide"
-                );
-            }
-
-            await loadSupportEquipment(id);
-            return;
-        }
-
-        /* ADMINISTRATION */
-
-        if (parts[0] === "admin") {
-
-            /* GESTION DES MOTEURS */
-
-            if (
-                parts[1] === "functions" &&
-                parts[3] === "motors" &&
-                parts.length === 4
-            ) {
-                const functionId =
-                    positiveId(parts[2]);
-
-                if (!functionId) {
-                    throw new Error(
-                        "Identifiant de fonction invalide"
-                    );
-                }
-
-                await showAdminMotors(
-                    functionId
-                );
-
-                return;
-            }
-
-            /* GESTION DES FONCTIONS */
-
-            if (
-                parts[1] === "engines" &&
-                parts[3] === "functions" &&
-                parts.length === 4
-            ) {
-                const engineId =
-                    positiveId(parts[2]);
-
-                if (!engineId) {
-                    throw new Error(
-                        "Identifiant d'engin invalide"
-                    );
-                }
-
-                await showAdminFunctions(
-                    engineId
-                );
-
-                return;
-            }
-
-            /* GESTION DES ENGINS */
-
-            if (parts[1] === "engines") {
-                await showAdminEngines();
-                return;
-            }
-
-            /* JOURNAL */
-
-            if (parts[1] === "activity") {
-                await showAdminActivity();
-                return;
-            }
-
-            /* TABLEAU DE BORD */
-
-            await showAdminDashboard();
-            return;
-        }
-
-        /* RECHERCHE */
-
-        if (parts[0] === "search") {
-            const query = decodeURIComponent(
-                parts.slice(1).join("/")
-            );
-
-            await showSearch(query);
-            return;
-        }
-
-        /* DOCUMENTS */
-
-        if (parts[0] === "documents") {
-            showDocuments();
-            return;
-        }
-
-        /* FORMATIONS */
-
-        if (parts[0] === "formations") {
-            showTrainings();
-            return;
-        }
-
-        /* A PROPOS */
-
-        if (parts[0] === "apropos") {
-            showAbout();
-            return;
-        }
-
-        throw new Error(
-            "Écran introuvable"
-        );
-
-    } catch (error) {
-        renderError(error);
-    }
-}
-
-/* ============================================================
-   36. BOUTON ADMIN / SE DECONNECTER
-   ============================================================ */
-
-if (adminBtn) {
-    adminBtn.addEventListener(
-        "click",
-        async () => {
-            if (
-                adminSessionToken &&
-                !adminSessionIsExpired()
-            ) {
-                await logoutAdmin();
-            } else {
-                updateAdminHeaderButton();
-                openAdminLogin();
-            }
-        }
-    );
-}
-
-/* ============================================================
-   37. BARRE DE RECHERCHE
-   ============================================================ */
-
-document.getElementById(
-    "searchForm"
-)?.addEventListener(
-    "submit",
-    event => {
-        event.preventDefault();
-
-        const input =
-            document.getElementById(
-                "searchInput"
-            );
-
-        if (!input) return;
-
-        const query =
-            input.value.trim();
-
-        if (query) {
-            location.hash =
-                "#/search/" +
-                encodeURIComponent(query);
-        }
-    }
-);
-
-/* ============================================================
-   38. AGRANDISSEMENT DES PHOTOS
-   ============================================================ */
-
-document.addEventListener(
-    "click",
-    event => {
-        const button =
-            event.target.closest(
-                "[data-photo]"
-            );
-
-        if (
-            !button ||
-            !photoModal
-        ) {
-            return;
-        }
-
-        const image =
-            document.getElementById(
-                "largePhoto"
-            );
-
-        const caption =
-            document.getElementById(
-                "photoCaption"
-            );
-
-        if (
-            !image ||
-            !caption
-        ) {
-            return;
-        }
-
-        image.src =
-            button.dataset.photo;
-
-        image.alt =
-            button.dataset.caption ||
-            "Photo technique";
-
-        caption.textContent =
-            button.dataset.caption || "";
-
-        photoModal.showModal();
-    }
-);
-
-/* ============================================================
-   39. INITIALISATION
-   ============================================================ */
-
-window.addEventListener(
-    "hashchange",
-    renderRoute
-);
-
-updateAdminHeaderButton();
-
-renderRoute();
-
-/* ============================================================
-   FIN DU FICHIER APP.JS
-
-   MEKA RTG & STS
-   FRONTEND V1.7.9 CORRIGE
-
-   ============================================================ */
+                "#/category/
