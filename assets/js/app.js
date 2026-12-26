@@ -3530,15 +3530,15 @@ async function showAdminMotorLimitSwitches(motorId) {
       ${limitSwitches.length ? limitSwitches.map(e => `<article class="component">
         <h3>${escapeHTML(e.name)} (ID ${escapeHTML(e.id)})</h3>
         <p>${escapeHTML(e.description || "")}</p>
-        <button type="button" class="admin-button" data-edit-limitSwitch="${e.id}">Modifier</button>
-        <button type="button" class="delete-engine-button" data-delete-limitSwitch="${e.id}">Supprimer</button>
+        <button type="button" class="admin-button" data-edit-limit-switch="${e.id}">Modifier</button>
+        <button type="button" class="delete-engine-button" data-delete-limit-switch="${e.id}">Supprimer</button>
       </article>`).join("") : `<p>Aucun fin de course enregistré.</p>`}`;
     document.getElementById("addLimitSwitchBtn").addEventListener("click", () => showMotorLimitSwitchForm(motorId));
-    contentArea.querySelectorAll("[data-edit-limitSwitch]").forEach(button => button.addEventListener("click", () => {
+    contentArea.querySelectorAll("[data-edit-limit-switch]").forEach(button => button.addEventListener("click", () => {
         const limitSwitch = limitSwitches.find(e => Number(e.id) === Number(button.dataset.editLimitSwitch));
         if (limitSwitch) showMotorLimitSwitchForm(motorId, limitSwitch);
     }));
-    contentArea.querySelectorAll("[data-delete-limitSwitch]").forEach(button => button.addEventListener("click", async () => {
+    contentArea.querySelectorAll("[data-delete-limit-switch]").forEach(button => button.addEventListener("click", async () => {
         const limitSwitch = limitSwitches.find(e => Number(e.id) === Number(button.dataset.deleteLimitSwitch));
         if (!limitSwitch) return;
         if (!confirm(`Supprimer définitivement le fin de course ${limitSwitch.name} (ID ${limitSwitch.id}) ?`)) return;
