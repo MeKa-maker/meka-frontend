@@ -1,6 +1,6 @@
 /* ============================================================
    MEKA RTG & STS
-   FRONTEND V1.8.0 - GESTION DES CODEURS
+   FRONTEND V1.8.1 - GESTION DES CODEURS
 
    Base : Frontend V1.7.8 fonctionnel
    Backend : Cloudflare Worker V1.7.9
@@ -3407,27 +3407,47 @@ function showAbout() {
    35. ROUTEUR PRINCIPAL
    ============================================================ */
 
-/* Administration des codeurs V1.8.0 : consultation et creation uniquement. */
+/* Administration des codeurs V1.8.1 : GET, CREATE, UPDATE, DELETE. */
 async function showAdminEncoders(motorId) {
-    if (!motorId || !adminSessionToken) { throw new Error("Session administrateur requise"); }
-    const response = await adminRequest(`/admin/motors/${motorId}/encoders`, "GET");
-    const encoders = Array.isArray(response) ? response : (response.encoders || response.data || []);
+    if (!motorId || !adminSessionToken) throw new Error("Session administrateur requise");
+    const response = await adminRequest(`/admin/motors/${motorId}/encoders`);
+    const encoders = response.encoders || [];
     contentArea.innerHTML = `<h1>Gérer les codeurs du moteur #${motorId}</h1>
-      <a href="javascript:history.back()" class="admin-button">Retour aux moteurs</a>
+      <a href="#/admin/functions/${response.motor.function_id}/motors" class="admin-button">Retour aux moteurs</a>
       <button type="button" id="addEncoderBtn" class="admin-button">Ajouter un codeur</button>
       <div id="encoderFormContainer"></div>
-      ${encoders.length ? encoders.map(e => `<article class="engine-card"><h3>${escapeHTML(e.name)}</h3><p>${escapeHTML(e.description || "")}</p><small>ID : ${escapeHTML(e.id)}</small></article>`).join("") : `<p>Aucun codeur enregistré.</p>`}`;
+      ${encoders.length ? encoders.map(e => `<article class="component">
+        <h3>${escapeHTML(e.name)} (ID ${escapeHTML(e.id)})</h3>
+        <p>${escapeHTML(e.description || "")}</p>
+        <button type="button" class="admin-button" data-edit-encoder="${e.id}">Modifier</button>
+        <button type="button" class="delete-engine-button" data-delete-encoder="${e.id}">Supprimer</button>
+      </article>`).join("") : `<p>Aucun codeur enregistré.</p>`}`;
     document.getElementById("addEncoderBtn").addEventListener("click", () => showEncoderForm(motorId));
+    contentArea.querySelectorAll("[data-edit-encoder]").forEach(button => button.addEventListener("click", () => {
+        const encoder = encoders.find(e => Number(e.id) === Number(button.dataset.editEncoder));
+        if (encoder) showEncoderForm(motorId, encoder);
+    }));
+    contentArea.querySelectorAll("[data-delete-encoder]").forEach(button => button.addEventListener("click", async () => {
+        const encoder = encoders.find(e => Number(e.id) === Number(button.dataset.deleteEncoder));
+        if (!encoder) return;
+        if (!confirm(`Supprimer définitivement le codeur ${encoder.name} (ID ${encoder.id}) ?`)) return;
+        try {
+            await adminRequest(`/admin/encoders/${encoder.id}`, "DELETE");
+            await showAdminEncoders(motorId);
+        } catch (error) { alert(error.message || "Suppression impossible"); }
+    }));
 }
-function showEncoderForm(motorId) {
+function showEncoderForm(motorId, existing = null) {
     const container = document.getElementById("encoderFormContainer");
     if (!container) return;
-    container.innerHTML = `<form id="encoderCreateForm"><h3>Nouveau codeur</h3>
-      <label>Nom du codeur <input name="name" required maxlength="200"></label>
-      <label>Description <textarea name="description"></textarea></label>
+    container.innerHTML = `<form id="encoderForm"><h3>${existing ? "Modifier le codeur" : "Nouveau codeur"}</h3>
+      <label>Nom du codeur <input name="name" required maxlength="120" value="${escapeHTML(existing?.name || "")}"></label>
+      <label>Description <textarea name="description" maxlength="5000">${escapeHTML(existing?.description || "")}</textarea></label>
       <button type="submit" class="admin-button">Enregistrer</button>
+      <button type="button" id="cancelEncoderBtn">Annuler</button>
       <p id="encoderFormStatus" role="status"></p></form>`;
-    document.getElementById("encoderCreateForm").addEventListener("submit", async event => {
+    document.getElementById("cancelEncoderBtn").addEventListener("click", () => { container.innerHTML = ""; });
+    document.getElementById("encoderForm").addEventListener("submit", async event => {
         event.preventDefault();
         const form = event.currentTarget;
         const name = form.elements.name.value.trim();
@@ -3435,7 +3455,8 @@ function showEncoderForm(motorId) {
         if (!name) return;
         const status = document.getElementById("encoderFormStatus");
         try {
-            await adminRequest(`/admin/motors/${motorId}/encoders`, "POST", {name, description});
+            const path = existing ? `/admin/encoders/${existing.id}` : `/admin/motors/${motorId}/encoders`;
+            await adminRequest(path, existing ? "PUT" : "POST", {name, description});
             await showAdminEncoders(motorId);
         } catch (error) { status.textContent = error.message || "Enregistrement impossible"; }
     });
