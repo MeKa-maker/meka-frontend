@@ -1,6 +1,6 @@
 /* ============================================================
    MEKA RTG & STS
-   FRONTEND V1.13.0 - GESTION DES CODEURS
+   FRONTEND V1.14.0 - GESTION DES CODEURS
 
    Base : Frontend V1.7.8 fonctionnel
    Backend : Cloudflare Worker V1.7.9
@@ -1799,6 +1799,7 @@ async function showAdminFunctions(engineId) {
                                         : ""
                                 }
 
+                                  ${type === "SUPPORT" ? `<a class="admin-button" href="#/admin/functions/${item.id}/support-equipments">Gérer les équipements support</a>` : ""}
                                   ${type === "PRIMARY" ? `<a class="admin-button" href="#/admin/functions/${item.id}/sensors">Gérer les capteurs de fonction</a>` : ""}
                                   ${type === "PRIMARY" ? `<a class="admin-button" href="#/admin/functions/${item.id}/limit-switches">Gérer les fins de course de fonction</a>` : ""}
                                 <button
@@ -3686,6 +3687,62 @@ function showFunctionSensorForm(functionId,existing=null) {
     });
 }
 
+/* V1.14.0 - Administration des équipements support. */
+/* V1.11.0 - Administration des équipements de fonction. */
+async function showAdminSupportEquipments(functionId) {
+    if (!await verifyAdminSession()) { location.hash="#/"; openAdminLogin(); return; }
+    const response = await adminRequest(`/admin/functions/${functionId}/support-equipments`);
+    const equipments = response.equipments || [];
+    const fn = response.function;
+    updateBreadcrumb([["Accueil","#/"],["Administration","#/admin"],["Fonctions",`#/admin/engines/${fn.engine_type_id}/functions`],[`Équipements de ${fn.name}`]]);
+    contentArea.innerHTML = `<h1>Équipements de fonction : ${escapeHTML(fn.name)}</h1>
+      <a class="admin-button" href="#/admin/engines/${fn.engine_type_id}/functions">Retour aux fonctions</a>
+      <button type="button" class="admin-button" id="addSupportEquipment">Ajouter un équipement</button>
+      <div id="supportEquipmentFormContainer"></div>
+      ${equipments.length ? equipments.map(item=>`<article class="component">
+        <h3>${escapeHTML(item.name)} (ID ${escapeHTML(item.id)})</h3>
+        <p>${escapeHTML(item.description || "")}</p>
+        <button type="button" class="admin-button" data-edit-support-equipment="${item.id}">Modifier</button>
+        <button type="button" class="delete-engine-button" data-delete-support-equipment="${item.id}">Supprimer</button>
+      </article>`).join("") : emptyMessage("Aucun équipement de fonction enregistré.")}`;
+    document.getElementById("addSupportEquipment").addEventListener("click",()=>showSupportEquipmentForm(functionId));
+    contentArea.querySelectorAll("[data-edit-support-equipment]").forEach(button=>button.addEventListener("click",()=>{
+        const item=equipments.find(x=>Number(x.id)===Number(button.dataset.editSupportEquipment));
+        if(item) showSupportEquipmentForm(functionId,item);
+    }));
+    contentArea.querySelectorAll("[data-delete-support-equipment]").forEach(button=>button.addEventListener("click",async()=>{
+        const item=equipments.find(x=>Number(x.id)===Number(button.dataset.deleteSupportEquipment));
+        if(!item || !confirm(`Supprimer le équipement ${item.name} (ID ${item.id}) ?`)) return;
+        button.disabled=true;
+        try { await adminRequest(`/admin/support-equipments/${item.id}`,"DELETE"); await showAdminSupportEquipments(functionId); }
+        catch(error) { alert(error.message || "Suppression impossible"); button.disabled=false; }
+    }));
+}
+function showSupportEquipmentForm(functionId,existing=null) {
+    const container=document.getElementById("supportEquipmentFormContainer");
+    if(!container) return;
+    container.innerHTML=`<form id="supportEquipmentForm" class="admin-function-form">
+      <h3>${existing ? "Modifier le équipement" : "Ajouter un équipement"}</h3>
+      <label>Nom <input name="name" maxlength="120" required value="${escapeHTML(existing?.name || "")}"></label>
+      <label>Description <textarea name="description" maxlength="5000">${escapeHTML(existing?.description || "")}</textarea></label>
+      <button type="submit" class="admin-button">Enregistrer</button>
+      <button type="button" id="cancelSupportEquipment">Annuler</button>
+      <p id="supportEquipmentStatus" role="status"></p></form>`;
+    document.getElementById("cancelSupportEquipment").addEventListener("click",()=>container.innerHTML="");
+    document.getElementById("supportEquipmentForm").addEventListener("submit",async event=>{
+        event.preventDefault();
+        const form=event.currentTarget;
+        const name=form.elements.name.value.trim();
+        const description=form.elements.description.value.trim();
+        if(!name) return;
+        const button=form.querySelector('[type="submit"]');button.disabled=true;
+        try {
+            await adminRequest(existing ? `/admin/support-equipments/${existing.id}` : `/admin/functions/${functionId}/support-equipments`,existing ? "PUT" : "POST",{name,description});
+            await showAdminSupportEquipments(functionId);
+        } catch(error) { document.getElementById("supportEquipmentStatus").textContent=error.message || "Enregistrement impossible";button.disabled=false; }
+    });
+}
+
 /* V1.11.0 - Administration des fins de course de fonction. */
 async function showAdminFunctionLimitSwitches(functionId) {
     if (!await verifyAdminSession()) { location.hash="#/"; openAdminLogin(); return; }
@@ -3855,6 +3912,12 @@ async function renderRoute() {
                 const functionId=positiveId(parts[2]);
                 if(!functionId) throw new Error("Identifiant de fonction invalide");
                 await showAdminFunctionLimitSwitches(functionId);
+                return;
+            }
+            if (parts[1] === "functions" && parts[3] === "support-equipments" && parts.length === 4) {
+                const functionId=positiveId(parts[2]);
+                if(!functionId) throw new Error("Identifiant de fonction invalide");
+                await showAdminSupportEquipments(functionId);
                 return;
             }
             if (parts[1] === "functions" && parts[3] === "sensors" && parts.length === 4) {
