@@ -1,6 +1,6 @@
 /* ============================================================
    MEKA RTG & STS
-   FRONTEND V1.10.0 - GESTION DES CODEURS
+   FRONTEND V1.11.0 - GESTION DES CODEURS
 
    Base : Frontend V1.7.8 fonctionnel
    Backend : Cloudflare Worker V1.7.9
@@ -1799,6 +1799,7 @@ async function showAdminFunctions(engineId) {
                                         : ""
                                 }
 
+                                  ${type === "PRIMARY" ? `<a class="admin-button" href="#/admin/functions/${item.id}/sensors">Gérer les capteurs de fonction</a>` : ""}
                                 <button
                                     type="button"
                                     class="admin-button"
@@ -3573,6 +3574,61 @@ function showMotorLimitSwitchForm(motorId, existing = null) {
     });
 }
 
+/* V1.11.0 - Administration des capteurs de fonction. */
+async function showAdminFunctionSensors(functionId) {
+    if (!await verifyAdminSession()) { location.hash="#/"; openAdminLogin(); return; }
+    const response = await adminRequest(`/admin/functions/${functionId}/sensors`);
+    const sensors = response.sensors || [];
+    const fn = response.function;
+    updateBreadcrumb([["Accueil","#/"],["Administration","#/admin"],["Fonctions",`#/admin/engines/${fn.engine_type_id}/functions`],[`Capteurs de ${fn.name}`]]);
+    contentArea.innerHTML = `<h1>Capteurs de fonction : ${escapeHTML(fn.name)}</h1>
+      <a class="admin-button" href="#/admin/engines/${fn.engine_type_id}/functions">Retour aux fonctions</a>
+      <button type="button" class="admin-button" id="addFunctionSensor">Ajouter un capteur</button>
+      <div id="functionSensorFormContainer"></div>
+      ${sensors.length ? sensors.map(item=>`<article class="component">
+        <h3>${escapeHTML(item.name)} (ID ${escapeHTML(item.id)})</h3>
+        <p>${escapeHTML(item.description || "")}</p>
+        <button type="button" class="admin-button" data-edit-function-sensor="${item.id}">Modifier</button>
+        <button type="button" class="delete-engine-button" data-delete-function-sensor="${item.id}">Supprimer</button>
+      </article>`).join("") : emptyMessage("Aucun capteur de fonction enregistré.")}`;
+    document.getElementById("addFunctionSensor").addEventListener("click",()=>showFunctionSensorForm(functionId));
+    contentArea.querySelectorAll("[data-edit-function-sensor]").forEach(button=>button.addEventListener("click",()=>{
+        const item=sensors.find(x=>Number(x.id)===Number(button.dataset.editFunctionSensor));
+        if(item) showFunctionSensorForm(functionId,item);
+    }));
+    contentArea.querySelectorAll("[data-delete-function-sensor]").forEach(button=>button.addEventListener("click",async()=>{
+        const item=sensors.find(x=>Number(x.id)===Number(button.dataset.deleteFunctionSensor));
+        if(!item || !confirm(`Supprimer le capteur ${item.name} (ID ${item.id}) ?`)) return;
+        button.disabled=true;
+        try { await adminRequest(`/admin/function-sensors/${item.id}`,"DELETE"); await showAdminFunctionSensors(functionId); }
+        catch(error) { alert(error.message || "Suppression impossible"); button.disabled=false; }
+    }));
+}
+function showFunctionSensorForm(functionId,existing=null) {
+    const container=document.getElementById("functionSensorFormContainer");
+    if(!container) return;
+    container.innerHTML=`<form id="functionSensorForm" class="admin-function-form">
+      <h3>${existing ? "Modifier le capteur" : "Ajouter un capteur"}</h3>
+      <label>Nom <input name="name" maxlength="120" required value="${escapeHTML(existing?.name || "")}"></label>
+      <label>Description <textarea name="description" maxlength="5000">${escapeHTML(existing?.description || "")}</textarea></label>
+      <button type="submit" class="admin-button">Enregistrer</button>
+      <button type="button" id="cancelFunctionSensor">Annuler</button>
+      <p id="functionSensorStatus" role="status"></p></form>`;
+    document.getElementById("cancelFunctionSensor").addEventListener("click",()=>container.innerHTML="");
+    document.getElementById("functionSensorForm").addEventListener("submit",async event=>{
+        event.preventDefault();
+        const form=event.currentTarget;
+        const name=form.elements.name.value.trim();
+        const description=form.elements.description.value.trim();
+        if(!name) return;
+        const button=form.querySelector('[type="submit"]');button.disabled=true;
+        try {
+            await adminRequest(existing ? `/admin/function-sensors/${existing.id}` : `/admin/functions/${functionId}/sensors`,existing ? "PUT" : "POST",{name,description});
+            await showAdminFunctionSensors(functionId);
+        } catch(error) { document.getElementById("functionSensorStatus").textContent=error.message || "Enregistrement impossible";button.disabled=false; }
+    });
+}
+
 async function renderRoute() {
     if (!contentArea) return;
 
@@ -3683,6 +3739,13 @@ async function renderRoute() {
         /* ADMINISTRATION */
 
         if (parts[0] === "admin") {
+            if (parts[1] === "functions" && parts[3] === "sensors" && parts.length === 4) {
+                const functionId=positiveId(parts[2]);
+                if(!functionId) throw new Error("Identifiant de fonction invalide");
+                await showAdminFunctionSensors(functionId);
+                return;
+            }
+
             if (parts[1] === "motors" && parts[3] === "motor-limit-switches" && parts.length === 4) {
                 const motorId = positiveId(parts[2]);
                 if (!motorId) throw new Error("Identifiant moteur invalide");
