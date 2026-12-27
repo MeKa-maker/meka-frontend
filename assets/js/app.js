@@ -3656,7 +3656,7 @@ async function showAdminFunctionLimitSwitches(functionId) {
         const item=limit_switches.find(x=>Number(x.id)===Number(button.dataset.deleteFunctionLimitSwitch));
         if(!item || !confirm(`Supprimer le fin de course ${item.name} (ID ${item.id}) ?`)) return;
         button.disabled=true;
-        try { await adminRequest(`/admin/function-limit-switchs/${item.id}`,"DELETE"); await showAdminFunctionLimitSwitches(functionId); }
+        try { await adminRequest(`/admin/function-limit-switches/${item.id}`,"DELETE"); await showAdminFunctionLimitSwitches(functionId); }
         catch(error) { alert(error.message || "Suppression impossible"); button.disabled=false; }
     }));
 }
@@ -3679,7 +3679,7 @@ function showFunctionLimitSwitchForm(functionId,existing=null) {
         if(!name) return;
         const button=form.querySelector('[type="submit"]');button.disabled=true;
         try {
-            await adminRequest(existing ? `/admin/function-limit-switchs/${existing.id}` : `/admin/functions/${functionId}/limit-switches`,existing ? "PUT" : "POST",{name,description});
+            await adminRequest(existing ? `/admin/function-limit-switches/${existing.id}` : `/admin/functions/${functionId}/limit-switches`,existing ? "PUT" : "POST",{name,description});
             await showAdminFunctionLimitSwitches(functionId);
         } catch(error) { document.getElementById("functionLimitSwitchStatus").textContent=error.message || "Enregistrement impossible";button.disabled=false; }
     });
