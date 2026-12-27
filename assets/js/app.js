@@ -1,6 +1,6 @@
 /* ============================================================
    MEKA RTG & STS
-   FRONTEND V1.11.0 - GESTION DES CODEURS
+   FRONTEND V1.12.0 - GESTION DES CODEURS
 
    Base : Frontend V1.7.8 fonctionnel
    Backend : Cloudflare Worker V1.7.9
@@ -1800,6 +1800,7 @@ async function showAdminFunctions(engineId) {
                                 }
 
                                   ${type === "PRIMARY" ? `<a class="admin-button" href="#/admin/functions/${item.id}/sensors">Gérer les capteurs de fonction</a>` : ""}
+                                  ${type === "PRIMARY" ? `<a class="admin-button" href="#/admin/functions/${item.id}/limit-switches">Gérer les fins de course de fonction</a>` : ""}
                                 <button
                                     type="button"
                                     class="admin-button"
@@ -3629,6 +3630,61 @@ function showFunctionSensorForm(functionId,existing=null) {
     });
 }
 
+/* V1.11.0 - Administration des fins de course de fonction. */
+async function showAdminFunctionLimitSwitches(functionId) {
+    if (!await verifyAdminSession()) { location.hash="#/"; openAdminLogin(); return; }
+    const response = await adminRequest(`/admin/functions/${functionId}/limit-switches`);
+    const limit_switches = response.limit_switches || [];
+    const fn = response.function;
+    updateBreadcrumb([["Accueil","#/"],["Administration","#/admin"],["Fonctions",`#/admin/engines/${fn.engine_type_id}/functions`],[`Fin de courses de ${fn.name}`]]);
+    contentArea.innerHTML = `<h1>Fin de courses de fonction : ${escapeHTML(fn.name)}</h1>
+      <a class="admin-button" href="#/admin/engines/${fn.engine_type_id}/functions">Retour aux fonctions</a>
+      <button type="button" class="admin-button" id="addFunctionLimitSwitch">Ajouter un fin de course</button>
+      <div id="functionLimitSwitchFormContainer"></div>
+      ${limit_switches.length ? limit_switches.map(item=>`<article class="component">
+        <h3>${escapeHTML(item.name)} (ID ${escapeHTML(item.id)})</h3>
+        <p>${escapeHTML(item.description || "")}</p>
+        <button type="button" class="admin-button" data-edit-function-limit-switch="${item.id}">Modifier</button>
+        <button type="button" class="delete-engine-button" data-delete-function-limit-switch="${item.id}">Supprimer</button>
+      </article>`).join("") : emptyMessage("Aucun fin de course de fonction enregistré.")}`;
+    document.getElementById("addFunctionLimitSwitch").addEventListener("click",()=>showFunctionLimitSwitchForm(functionId));
+    contentArea.querySelectorAll("[data-edit-function-limit-switch]").forEach(button=>button.addEventListener("click",()=>{
+        const item=limit_switches.find(x=>Number(x.id)===Number(button.dataset.editFunctionLimitSwitch));
+        if(item) showFunctionLimitSwitchForm(functionId,item);
+    }));
+    contentArea.querySelectorAll("[data-delete-function-limit-switch]").forEach(button=>button.addEventListener("click",async()=>{
+        const item=limit_switches.find(x=>Number(x.id)===Number(button.dataset.deleteFunctionLimitSwitch));
+        if(!item || !confirm(`Supprimer le fin de course ${item.name} (ID ${item.id}) ?`)) return;
+        button.disabled=true;
+        try { await adminRequest(`/admin/function-limit-switchs/${item.id}`,"DELETE"); await showAdminFunctionLimitSwitches(functionId); }
+        catch(error) { alert(error.message || "Suppression impossible"); button.disabled=false; }
+    }));
+}
+function showFunctionLimitSwitchForm(functionId,existing=null) {
+    const container=document.getElementById("functionLimitSwitchFormContainer");
+    if(!container) return;
+    container.innerHTML=`<form id="functionLimitSwitchForm" class="admin-function-form">
+      <h3>${existing ? "Modifier le fin de course" : "Ajouter un fin de course"}</h3>
+      <label>Nom <input name="name" maxlength="120" required value="${escapeHTML(existing?.name || "")}"></label>
+      <label>Description <textarea name="description" maxlength="5000">${escapeHTML(existing?.description || "")}</textarea></label>
+      <button type="submit" class="admin-button">Enregistrer</button>
+      <button type="button" id="cancelFunctionLimitSwitch">Annuler</button>
+      <p id="functionLimitSwitchStatus" role="status"></p></form>`;
+    document.getElementById("cancelFunctionLimitSwitch").addEventListener("click",()=>container.innerHTML="");
+    document.getElementById("functionLimitSwitchForm").addEventListener("submit",async event=>{
+        event.preventDefault();
+        const form=event.currentTarget;
+        const name=form.elements.name.value.trim();
+        const description=form.elements.description.value.trim();
+        if(!name) return;
+        const button=form.querySelector('[type="submit"]');button.disabled=true;
+        try {
+            await adminRequest(existing ? `/admin/function-limit-switchs/${existing.id}` : `/admin/functions/${functionId}/limit-switches`,existing ? "PUT" : "POST",{name,description});
+            await showAdminFunctionLimitSwitches(functionId);
+        } catch(error) { document.getElementById("functionLimitSwitchStatus").textContent=error.message || "Enregistrement impossible";button.disabled=false; }
+    });
+}
+
 async function renderRoute() {
     if (!contentArea) return;
 
@@ -3739,6 +3795,12 @@ async function renderRoute() {
         /* ADMINISTRATION */
 
         if (parts[0] === "admin") {
+            if (parts[1] === "functions" && parts[3] === "limit-switches" && parts.length === 4) {
+                const functionId=positiveId(parts[2]);
+                if(!functionId) throw new Error("Identifiant de fonction invalide");
+                await showAdminFunctionLimitSwitches(functionId);
+                return;
+            }
             if (parts[1] === "functions" && parts[3] === "sensors" && parts.length === 4) {
                 const functionId=positiveId(parts[2]);
                 if(!functionId) throw new Error("Identifiant de fonction invalide");
