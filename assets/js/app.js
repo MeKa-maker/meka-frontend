@@ -1,6 +1,6 @@
 /* ============================================================
    MEKA RTG & STS
-   FRONTEND V1.12.0 - GESTION DES CODEURS
+   FRONTEND V1.13.0 - GESTION DES CODEURS
 
    Base : Frontend V1.7.8 fonctionnel
    Backend : Cloudflare Worker V1.7.9
@@ -2342,6 +2342,7 @@ async function showAdminMotors(functionId) {
                             <a class="admin-button" href="#/admin/motors/${motor.id}/encoders">Gérer les codeurs</a>
                             <a class="admin-button" href="#/admin/motors/${motor.id}/motor-sensors">Gérer les capteurs moteurs</a>
                             <a class="admin-button" href="#/admin/motors/${motor.id}/motor-limit-switches">Gérer les fins de course moteurs</a>
+                            <a class="admin-button" href="#/admin/motors/${motor.id}/compartments">Gérer les compartiments moteurs</a>
                             <button
                                 type="button"
                                 class="delete-engine-button"
@@ -3575,6 +3576,61 @@ function showMotorLimitSwitchForm(motorId, existing = null) {
     });
 }
 
+/* V1.13.0 - Administration des compartiments moteurs. */
+async function showAdminMotorCompartments(motorId) {
+    if (!motorId || !adminSessionToken) throw new Error("Session administrateur requise");
+    const response = await adminRequest(`/admin/motors/${motorId}/compartments`);
+    const compartments = response.compartments || [];
+    contentArea.innerHTML = `<h1>Gérer les compartiments moteurs du moteur #${motorId}</h1>
+      <a href="#/admin/functions/${response.motor.function_id}/motors" class="admin-button">Retour aux moteurs</a>
+      <button type="button" id="addCompartmentBtn" class="admin-button">Ajouter un compartiment</button>
+      <div id="compartmentFormContainer"></div>
+      ${compartments.length ? compartments.map(e => `<article class="component">
+        <h3>${escapeHTML(e.name)} (ID ${escapeHTML(e.id)})</h3>
+        <p>${escapeHTML(e.description || "")}</p>
+        <button type="button" class="admin-button" data-edit-compartment="${e.id}">Modifier</button>
+        <button type="button" class="delete-engine-button" data-delete-compartment="${e.id}">Supprimer</button>
+      </article>`).join("") : `<p>Aucun compartiment enregistré.</p>`}`;
+    document.getElementById("addCompartmentBtn").addEventListener("click", () => showMotorCompartmentForm(motorId));
+    contentArea.querySelectorAll("[data-edit-compartment]").forEach(button => button.addEventListener("click", () => {
+        const compartment = compartments.find(e => Number(e.id) === Number(button.dataset.editCompartment));
+        if (compartment) showMotorCompartmentForm(motorId, compartment);
+    }));
+    contentArea.querySelectorAll("[data-delete-compartment]").forEach(button => button.addEventListener("click", async () => {
+        const compartment = compartments.find(e => Number(e.id) === Number(button.dataset.deleteCompartment));
+        if (!compartment) return;
+        if (!confirm(`Supprimer définitivement le compartiment ${compartment.name} (ID ${compartment.id}) ?`)) return;
+        try {
+            await adminRequest(`/admin/motor-compartments/${compartment.id}`, "DELETE");
+            await showAdminMotorCompartments(motorId);
+        } catch (error) { alert(error.message || "Suppression impossible"); }
+    }));
+}
+function showMotorCompartmentForm(motorId, existing = null) {
+    const container = document.getElementById("compartmentFormContainer");
+    if (!container) return;
+    container.innerHTML = `<form id="compartmentForm"><h3>${existing ? "Modifier le compartiment" : "Nouveau compartiment"}</h3>
+      <label>Nom du compartiment <input name="name" required maxlength="120" value="${escapeHTML(existing?.name || "")}"></label>
+      <label>Description <textarea name="description" maxlength="5000">${escapeHTML(existing?.description || "")}</textarea></label>
+      <button type="submit" class="admin-button">Enregistrer</button>
+      <button type="button" id="cancelCompartmentBtn">Annuler</button>
+      <p id="compartmentFormStatus" role="status"></p></form>`;
+    document.getElementById("cancelCompartmentBtn").addEventListener("click", () => { container.innerHTML = ""; });
+    document.getElementById("compartmentForm").addEventListener("submit", async event => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const name = form.elements.name.value.trim();
+        const description = form.elements.description.value.trim();
+        if (!name) return;
+        const status = document.getElementById("compartmentFormStatus");
+        try {
+            const path = existing ? `/admin/motor-compartments/${existing.id}` : `/admin/motors/${motorId}/compartments`;
+            await adminRequest(path, existing ? "PUT" : "POST", {name, description});
+            await showAdminMotorCompartments(motorId);
+        } catch (error) { status.textContent = error.message || "Enregistrement impossible"; }
+    });
+}
+
 /* V1.11.0 - Administration des capteurs de fonction. */
 async function showAdminFunctionSensors(functionId) {
     if (!await verifyAdminSession()) { location.hash="#/"; openAdminLogin(); return; }
@@ -3808,6 +3864,12 @@ async function renderRoute() {
                 return;
             }
 
+            if (parts[1] === "motors" && parts[3] === "compartments" && parts.length === 4) {
+                const motorId = positiveId(parts[2]);
+                if (!motorId) throw new Error("Identifiant moteur invalide");
+                await showAdminMotorCompartments(motorId);
+                return;
+            }
             if (parts[1] === "motors" && parts[3] === "motor-limit-switches" && parts.length === 4) {
                 const motorId = positiveId(parts[2]);
                 if (!motorId) throw new Error("Identifiant moteur invalide");
