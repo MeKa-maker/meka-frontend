@@ -1,6 +1,6 @@
 /* ============================================================
    MEKA RTG & STS
-   FRONTEND V1.14.0 - GESTION DES CODEURS
+   FRONTEND V1.15.0 - GESTION DES CODEURS
 
    Base : Frontend V1.7.8 fonctionnel
    Backend : Cloudflare Worker V1.7.9
@@ -3702,6 +3702,7 @@ async function showAdminSupportEquipments(functionId) {
       ${equipments.length ? equipments.map(item=>`<article class="component">
         <h3>${escapeHTML(item.name)} (ID ${escapeHTML(item.id)})</h3>
         <p>${escapeHTML(item.description || "")}</p>
+        <a class="admin-button" href="#/admin/support-equipments/${item.id}/documents">Documents</a>
         <button type="button" class="admin-button" data-edit-support-equipment="${item.id}">Modifier</button>
         <button type="button" class="delete-engine-button" data-delete-support-equipment="${item.id}">Supprimer</button>
       </article>`).join("") : emptyMessage("Aucun équipement de fonction enregistré.")}`;
@@ -3796,6 +3797,94 @@ function showFunctionLimitSwitchForm(functionId,existing=null) {
             await showAdminFunctionLimitSwitches(functionId);
         } catch(error) { document.getElementById("functionLimitSwitchStatus").textContent=error.message || "Enregistrement impossible";button.disabled=false; }
     });
+}
+
+
+/* V1.15.0 - References documentaires des equipements support. */
+const MEKA_DOCUMENT_TYPES = ['MANUAL','ELECTRICAL_DIAGRAM','MECHANICAL_DRAWING','HYDRAULIC_DIAGRAM','MAINTENANCE_PROCEDURE','SPARE_PARTS_CATALOG','TECHNICAL_NOTE','OTHER'];
+const MEKA_DOCUMENT_LABELS = ['Manuel','Schéma électrique','Plan mécanique','Schéma hydraulique','Procédure de maintenance','Catalogue de pièces','Note technique','Autre'];
+let mekaDocumentContext = null;
+function mekaDocumentOptions(selected='') {
+    return MEKA_DOCUMENT_TYPES.map((type,i)=>`<option value="${type}" ${selected===type?'selected':''}>${MEKA_DOCUMENT_LABELS[i]}</option>`).join('');
+}
+function mekaDocumentFileURL(path) {
+    if(typeof path!=='string' || !/^\/(?!\/)[^\\]*$/.test(path) || path.includes('..')) return '';
+    return new URL(path,'https://meka-frontend.pages.dev').href;
+}
+async function showAdminEquipmentDocuments(equipmentId) {
+    if(!await verifyAdminSession()){location.hash='#/';openAdminLogin();return;}
+    const response=await adminRequest(`/admin/support-equipments/${equipmentId}/documents`);
+    const docs=response.documents||[];
+    mekaDocumentContext={equipmentId};
+    updateBreadcrumb([['Accueil','#/'],['Administration','#/admin'],['Documents']]);
+    contentArea.innerHTML=`<h1>Documents de l'équipement (ID ${equipmentId})</h1>
+      <button class="admin-button" type="button" id="mekaDocumentBack">Retour aux équipements</button>
+      <button class="admin-button" type="button" id="mekaDocumentAdd">Ajouter un document</button>
+      <button class="admin-button" type="button" id="mekaDocumentLink">Associer un document existant</button>
+      <div id="mekaDocumentForm"></div>
+      ${docs.length?docs.map(d=>`<article class="component"><h3>${escapeHTML(d.title)} (ID ${d.id})</h3>
+      <p>${escapeHTML(d.description||'')} | ${escapeHTML(d.document_type||'OTHER')}</p>
+      ${mekaDocumentFileURL(d.file_path)?`<a class="admin-button" href="${escapeHTML(mekaDocumentFileURL(d.file_path))}" target="_blank" rel="noopener noreferrer">Ouvrir</a>`:''}
+      <button class="admin-button" data-doc-edit="${d.id}">Modifier</button>
+      <button class="delete-engine-button" data-doc-unlink="${d.id}">Retirer l'association</button></article>`).join(''):emptyMessage('Aucun document associé à cet équipement.')}`;
+    document.getElementById('mekaDocumentBack').onclick=()=>history.back();
+    document.getElementById('mekaDocumentAdd').onclick=()=>showMekaDocumentForm(equipmentId);
+    document.getElementById('mekaDocumentLink').onclick=()=>showMekaDocumentLinkForm(equipmentId);
+    contentArea.querySelectorAll('[data-doc-edit]').forEach(b=>b.onclick=()=>showMekaDocumentForm(equipmentId,docs.find(d=>d.id===Number(b.dataset.docEdit))));
+    contentArea.querySelectorAll('[data-doc-unlink]').forEach(b=>b.onclick=async()=>{
+        const d=docs.find(x=>x.id===Number(b.dataset.docUnlink));
+        if(!d||!confirm(`Retirer l'association avec ${d.title} ? Le document sera conservé.`))return;
+        b.disabled=true;
+        try{await adminRequest(`/admin/support-equipments/${equipmentId}/documents/${d.id}`,'DELETE');await showAdminEquipmentDocuments(equipmentId);}
+        catch(e){alert(e.message);b.disabled=false;}
+    });
+}
+async function mekaEquipmentEngineType(equipmentId) {
+    const types=await apiGet('/functions');
+    // Determine parent function via the public equipment list for each support function.
+    const functions=Array.isArray(types)?types:[];
+    for(const f of functions.filter(f=>f.function_type==='SUPPORT')){
+        const items=await apiGet(`/support-equipments?function_id=${f.id}`,true);
+        if(Array.isArray(items)&&items.some(x=>Number(x.id)===Number(equipmentId)))return Number(f.engine_type_id);
+    }
+    throw new Error("Type d'engin de l'équipement introuvable");
+}
+function showMekaDocumentForm(equipmentId,existing=null) {
+    const container=document.getElementById('mekaDocumentForm');if(!container)return;
+    container.innerHTML=`<form class="admin-function-form" id="mekaDocumentEditForm"><h3>${existing?'Modifier':'Ajouter'} un document</h3>
+      <label>Titre <input name="title" maxlength="200" required value="${escapeHTML(existing?.title||'')}"></label>
+      <label>Type <select name="document_type">${mekaDocumentOptions(existing?.document_type||'MANUAL')}</select></label>
+      <label>Description <textarea name="description" maxlength="5000">${escapeHTML(existing?.description||'')}</textarea></label>
+      <label>Nom du fichier (.pdf, .xls, .xlsx, .ppt, .pptx) <input name="file_name" required value="${escapeHTML(existing?.file_name||'')}"></label>
+      <label>Chemin dans Cloudflare Pages (ex. /documents/notice.pdf) <input name="file_path" required value="${escapeHTML(existing?.file_path||'')}"></label>
+      <button class="admin-button" type="submit">Enregistrer</button><button type="button" id="mekaDocCancel">Annuler</button><p role="status" id="mekaDocStatus"></p></form>`;
+    document.getElementById('mekaDocCancel').onclick=()=>container.innerHTML='';
+    document.getElementById('mekaDocumentEditForm').onsubmit=async event=>{
+        event.preventDefault();const form=event.currentTarget,submit=form.querySelector('[type="submit"]');submit.disabled=true;
+        const data=Object.fromEntries(new FormData(form));
+        try{
+            data.engine_type_id=existing?.engine_type_id||await mekaEquipmentEngineType(equipmentId);
+            const result=await adminRequest(existing?`/admin/documents/${existing.id}`:'/admin/documents',existing?'PUT':'POST',data);
+            if(!existing)await adminRequest(`/admin/support-equipments/${equipmentId}/documents`,'POST',{document_id:result.id});
+            await showAdminEquipmentDocuments(equipmentId);
+        }catch(e){document.getElementById('mekaDocStatus').textContent=e.message||'Enregistrement impossible';submit.disabled=false;}
+    };
+}
+async function showMekaDocumentLinkForm(equipmentId){
+    const container=document.getElementById('mekaDocumentForm');if(!container)return;
+    try{
+        const engineId=await mekaEquipmentEngineType(equipmentId);
+        const response=await adminRequest(`/admin/documents?engine_type_id=${engineId}`);
+        const docs=response.documents||[];
+        container.innerHTML=`<form class="admin-function-form" id="mekaDocumentLinkForm"><h3>Associer un document</h3>
+        <label>Document <select name="document_id" required>${docs.map(d=>`<option value="${d.id}">${escapeHTML(d.title)} (ID ${d.id})</option>`).join('')}</select></label>
+        <button class="admin-button" type="submit" ${docs.length?'':'disabled'}>Associer</button><p id="mekaLinkStatus" role="status"></p></form>`;
+        document.getElementById('mekaDocumentLinkForm').onsubmit=async event=>{
+            event.preventDefault();const form=event.currentTarget,b=form.querySelector('button');b.disabled=true;
+            try{await adminRequest(`/admin/support-equipments/${equipmentId}/documents`,'POST',{document_id:Number(form.elements.document_id.value)});await showAdminEquipmentDocuments(equipmentId);}
+            catch(e){document.getElementById('mekaLinkStatus').textContent=e.message;b.disabled=false;}
+        };
+    }catch(e){container.textContent=e.message||'Liste indisponible';}
 }
 
 async function renderRoute() {
@@ -3908,6 +3997,11 @@ async function renderRoute() {
         /* ADMINISTRATION */
 
         if (parts[0] === "admin") {
+            if(parts[1]==='support-equipments' && parts[3]==='documents' && parts.length===4){
+                const id=positiveId(parts[2]);if(!id)throw new Error('Equipement invalide');
+                await showAdminEquipmentDocuments(id);return;
+            }
+
             if (parts[1] === "functions" && parts[3] === "limit-switches" && parts.length === 4) {
                 const functionId=positiveId(parts[2]);
                 if(!functionId) throw new Error("Identifiant de fonction invalide");
