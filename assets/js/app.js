@@ -1799,9 +1799,9 @@ async function showAdminFunctions(engineId) {
                                         : ""
                                 }
 
-                                  ${type === "SUPPORT" ? `<a class="admin-button" href="#/admin/functions/${item.id}/support-equipments">Gérer les équipements support</a>` : ""}
-                                  ${type === "PRIMARY" ? `<a class="admin-button" href="#/admin/functions/${item.id}/sensors">Gérer les capteurs de fonction</a>` : ""}
-                                  ${type === "PRIMARY" ? `<a class="admin-button" href="#/admin/functions/${item.id}/limit-switches">Gérer les fins de course de fonction</a>` : ""}
+                                  ${type === "SUPPORT" ? `<a class="admin-button" href="#/admin/functions/${item.id}/support-equipments">équipements support</a>` : ""}
+                                  ${type === "PRIMARY" ? `<a class="admin-button" href="#/admin/functions/${item.id}/sensors">capteurs de fonction</a>` : ""}
+                                  ${type === "PRIMARY" ? `<a class="admin-button" href="#/admin/functions/${item.id}/limit-switches">fins de course de fonction</a>` : ""}
                                 <button
                                     type="button"
                                     class="admin-button"
@@ -2340,10 +2340,10 @@ async function showAdminMotors(functionId) {
                                 Consulter la fiche
                             </a>
 
-                            <a class="admin-button" href="#/admin/motors/${motor.id}/encoders">Gérer les codeurs</a>
-                            <a class="admin-button" href="#/admin/motors/${motor.id}/motor-sensors">Gérer les capteurs moteurs</a>
-                            <a class="admin-button" href="#/admin/motors/${motor.id}/motor-limit-switches">Gérer les fins de course moteurs</a>
-                            <a class="admin-button" href="#/admin/motors/${motor.id}/compartments">Gérer les compartiments moteurs</a>
+                            <a class="admin-button" href="#/admin/motors/${motor.id}/encoders">codeurs</a>
+                            <a class="admin-button" href="#/admin/motors/${motor.id}/motor-sensors">capteurs moteurs</a>
+                            <a class="admin-button" href="#/admin/motors/${motor.id}/motor-limit-switches">fins de course moteurs</a>
+                            <a class="admin-button" href="#/admin/motors/${motor.id}/compartments">compartiments moteurs</a>
                             <button
                                 type="button"
                                 class="delete-engine-button"
