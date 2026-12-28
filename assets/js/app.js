@@ -1381,7 +1381,7 @@ async function showAdminEngines() {
                             class="admin-button"
                             href="#/admin/engines/${engine.id}/functions"
                         >
-                            Gérer les fonctions
+                            Fonctions
                         </a>
 
                         <button
@@ -1793,15 +1793,15 @@ async function showAdminFunctions(engineId) {
                                                 class="admin-button"
                                                 href="#/admin/functions/${item.id}/motors"
                                             >
-                                                Gérer les moteurs
+                                                Moteurs
                                             </a>
                                         `
                                         : ""
                                 }
 
-                                  ${type === "SUPPORT" ? `<a class="admin-button" href="#/admin/functions/${item.id}/support-equipments">équipements support</a>` : ""}
-                                  ${type === "PRIMARY" ? `<a class="admin-button" href="#/admin/functions/${item.id}/sensors">capteurs de fonction</a>` : ""}
-                                  ${type === "PRIMARY" ? `<a class="admin-button" href="#/admin/functions/${item.id}/limit-switches">fins de course de fonction</a>` : ""}
+                                  ${type === "SUPPORT" ? `<a class="admin-button" href="#/admin/functions/${item.id}/support-equipments">Équipements support</a>` : ""}
+                                  ${type === "PRIMARY" ? `<a class="admin-button" href="#/admin/functions/${item.id}/sensors">Capteurs de fonction</a>` : ""}
+                                  ${type === "PRIMARY" ? `<a class="admin-button" href="#/admin/functions/${item.id}/limit-switches">Fins de course de fonction</a>` : ""}
                                 <button
                                     type="button"
                                     class="admin-button"
@@ -2340,10 +2340,10 @@ async function showAdminMotors(functionId) {
                                 Consulter la fiche
                             </a>
 
-                            <a class="admin-button" href="#/admin/motors/${motor.id}/encoders">codeurs</a>
-                            <a class="admin-button" href="#/admin/motors/${motor.id}/motor-sensors">capteurs moteurs</a>
-                            <a class="admin-button" href="#/admin/motors/${motor.id}/motor-limit-switches">fins de course moteurs</a>
-                            <a class="admin-button" href="#/admin/motors/${motor.id}/compartments">compartiments moteurs</a>
+                            <a class="admin-button" href="#/admin/motors/${motor.id}/encoders">Codeurs</a>
+                            <a class="admin-button" href="#/admin/motors/${motor.id}/motor-sensors">Capteurs moteurs</a>
+                            <a class="admin-button" href="#/admin/motors/${motor.id}/motor-limit-switches">Fins de course moteurs</a>
+                            <a class="admin-button" href="#/admin/motors/${motor.id}/compartments">Compartiments moteurs</a>
                             <button
                                 type="button"
                                 class="delete-engine-button"
