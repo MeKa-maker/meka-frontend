@@ -1,6 +1,6 @@
 /* ============================================================
    MEKA RTG & STS
-   FRONTEND V1.17.0 - DOCUMENTS DES FONCTIONS PRINCIPALES
+   FRONTEND V1.18.0 - DOCUMENTS DES MOTEURS
 
    Base : Frontend V1.7.8 fonctionnel
    Backend : Cloudflare Worker V1.7.9
@@ -2345,6 +2345,7 @@ async function showAdminMotors(functionId) {
                             <a class="admin-button" href="#/admin/motors/${motor.id}/motor-sensors">Capteurs moteurs</a>
                             <a class="admin-button" href="#/admin/motors/${motor.id}/motor-limit-switches">Fins de course moteurs</a>
                             <a class="admin-button" href="#/admin/motors/${motor.id}/compartments">Compartiments moteurs</a>
+                            <a class="admin-button" href="#/admin/motors/${motor.id}/documents">Documents</a>
                             <button
                                 type="button"
                                 class="delete-engine-button"
@@ -2363,7 +2364,7 @@ async function showAdminMotors(functionId) {
 
     contentArea.innerHTML = `
         <h1>
-            Gérer les moteurs
+            Moteurs
         </h1>
 
         <p>
@@ -3933,6 +3934,51 @@ async function showFunctionDocumentLinkForm(functionId,engineTypeId,associated) 
     } catch(error) { container.textContent=error.message||'Documents indisponibles'; }
 }
 
+/* V1.18.0 - Documents techniques des moteurs. */
+async function showAdminMotorDocuments(motorId) {
+    if (!await verifyAdminSession()) { location.hash='#/'; openAdminLogin(); return; }
+    const response=await adminRequest(`/admin/motors/${motorId}/documents`);
+    if(!response.success || !Array.isArray(response.documents) || !response.motor) throw new Error('Réponse documentaire invalide');
+    const motor=response.motor,docs=response.documents;
+    updateBreadcrumb([['Accueil','#/'],['Administration','#/admin'],['Moteurs',`#/admin/functions/${motor.function_id}/motors`],['Documents']]);
+    contentArea.innerHTML=`<h1>Documents du moteur : ${escapeHTML(motor.name)} (ID ${motorId})</h1>
+        <a class="admin-button" href="#/admin/functions/${motor.function_id}/motors">Retour aux moteurs</a>
+        <button type="button" class="admin-button" id="motorDocumentLink">Associer un document existant</button>
+        <div id="motorDocumentForm"></div>
+        ${docs.length?docs.map(d=>`<article class="component"><h3>${escapeHTML(d.title)} (ID ${escapeHTML(d.id)})</h3>
+          <p>${escapeHTML(d.description||'')} | ${escapeHTML(d.document_type||'OTHER')}</p>
+          ${mekaDocumentFileURL(d.file_path)?`<a class="admin-button" href="${escapeHTML(mekaDocumentFileURL(d.file_path))}" target="_blank" rel="noopener noreferrer">Ouvrir</a>`:''}
+          <button type="button" class="delete-engine-button" data-motor-doc-unlink="${escapeHTML(d.id)}">Retirer l'association</button></article>`).join(''):emptyMessage('Aucun document associé à ce moteur.')}`;
+    document.getElementById('motorDocumentLink').onclick=()=>showMotorDocumentLinkForm(motorId,motor.engine_type_id,docs);
+    contentArea.querySelectorAll('[data-motor-doc-unlink]').forEach(button=>button.onclick=async()=>{
+        const doc=docs.find(d=>Number(d.id)===Number(button.dataset.motorDocUnlink));
+        if(!doc || !confirm(`Retirer l'association avec ${doc.title} ? Le document sera conservé.`))return;
+        button.disabled=true;
+        try {await adminRequest(`/admin/motors/${motorId}/documents/${doc.id}`,'DELETE');await showAdminMotorDocuments(motorId);}
+        catch(error){alert(error.message);button.disabled=false;}
+    });
+}
+async function showMotorDocumentLinkForm(motorId,engineTypeId,associated) {
+    const container=document.getElementById('motorDocumentForm');if(!container)return;
+    container.textContent='Chargement des documents...';
+    try {
+        const response=await adminRequest(`/admin/documents?engine_type_id=${engineTypeId}`);
+        if(!response.success || !Array.isArray(response.documents))throw new Error('Liste documentaire invalide');
+        const linked=new Set(associated.map(d=>Number(d.id)));
+        const available=response.documents.filter(d=>!linked.has(Number(d.id)));
+        container.innerHTML=`<form id="motorDocumentLinkForm" class="admin-function-form"><h3>Associer un document</h3>
+            ${available.length?`<label>Document <select name="document_id" required>${available.map(d=>`<option value="${escapeHTML(d.id)}">${escapeHTML(d.title)} (ID ${escapeHTML(d.id)})</option>`).join('')}</select></label>`:emptyMessage('Aucun document disponible à associer.')}
+            <button type="submit" class="admin-button" ${available.length?'':'disabled'}>Associer</button>
+            <button type="button" id="cancelMotorDocLink">Annuler</button><p id="motorDocStatus" role="status"></p></form>`;
+        document.getElementById('cancelMotorDocLink').onclick=()=>container.innerHTML='';
+        document.getElementById('motorDocumentLinkForm').onsubmit=async event=>{
+            event.preventDefault();const form=event.currentTarget,button=form.querySelector('[type="submit"]');button.disabled=true;
+            try {await adminRequest(`/admin/motors/${motorId}/documents`,'POST',{document_id:Number(form.elements.document_id.value)});await showAdminMotorDocuments(motorId);}
+            catch(error){document.getElementById('motorDocStatus').textContent=error.message;button.disabled=false;}
+        };
+    } catch(error){container.textContent=error.message||'Documents indisponibles';}
+}
+
 async function renderRoute() {
     if (!contentArea) return;
 
@@ -4043,6 +4089,10 @@ async function renderRoute() {
         /* ADMINISTRATION */
 
         if (parts[0] === "admin") {
+            if(parts[1]==='motors' && parts[3]==='documents' && parts.length===4){
+                const id=positiveId(parts[2]);if(!id)throw new Error('Moteur invalide');
+                await showAdminMotorDocuments(id);return;
+            }
             if(parts[1]==='functions' && parts[3]==='documents' && parts.length===4){
                 const id=positiveId(parts[2]);if(!id)throw new Error('Fonction invalide');
                 await showAdminFunctionDocuments(id);return;
