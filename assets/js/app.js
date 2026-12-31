@@ -1,6 +1,6 @@
 /* ============================================================
    MEKA RTG & STS
-   FRONTEND V1.18.0 - DOCUMENTS DES MOTEURS
+   FRONTEND V1.19.0 - DOCUMENTS DES CODEURS
 
    Base : Frontend V1.7.8 fonctionnel
    Backend : Cloudflare Worker V1.7.9
@@ -3427,7 +3427,8 @@ async function showAdminEncoders(motorId) {
       ${encoders.length ? encoders.map(e => `<article class="component">
         <h3>${escapeHTML(e.name)} (ID ${escapeHTML(e.id)})</h3>
         <p>${escapeHTML(e.description || "")}</p>
-        <button type="button" class="admin-button" data-edit-encoder="${e.id}">Modifier</button>
+        <a class="admin-button" href="#/admin/encoders/${e.id}/documents">Documents</a>
+          <button type="button" class="admin-button" data-edit-encoder="${e.id}">Modifier</button>
         <button type="button" class="delete-engine-button" data-delete-encoder="${e.id}">Supprimer</button>
       </article>`).join("") : `<p>Aucun codeur enregistré.</p>`}`;
     document.getElementById("addEncoderBtn").addEventListener("click", () => showEncoderForm(motorId));
@@ -3979,6 +3980,51 @@ async function showMotorDocumentLinkForm(motorId,engineTypeId,associated) {
     } catch(error){container.textContent=error.message||'Documents indisponibles';}
 }
 
+/* V1.19.0 - Documents techniques des codeurs. */
+async function showAdminEncoderDocuments(encoderId) {
+    if(!await verifyAdminSession()){location.hash='#/';openAdminLogin();return;}
+    const response=await adminRequest(`/admin/encoders/${encoderId}/documents`);
+    if(!response.success || !Array.isArray(response.documents) || !response.encoder)throw new Error('Réponse documentaire invalide');
+    const encoder=response.encoder,docs=response.documents;
+    updateBreadcrumb([['Accueil','#/'],['Administration','#/admin'],['Codeurs',`#/admin/motors/${encoder.motor_id}/encoders`],['Documents']]);
+    contentArea.innerHTML=`<h1>Documents du codeur : ${escapeHTML(encoder.name)} (ID ${encoderId})</h1>
+      <a class="admin-button" href="#/admin/motors/${encoder.motor_id}/encoders">Retour aux codeurs</a>
+      <button type="button" class="admin-button" id="encoderDocumentLink">Associer un document existant</button>
+      <div id="encoderDocumentForm"></div>
+      ${docs.length?docs.map(d=>`<article class="component"><h3>${escapeHTML(d.title)} (ID ${escapeHTML(d.id)})</h3>
+        <p>${escapeHTML(d.description||'')} | ${escapeHTML(d.document_type||'OTHER')}</p>
+        ${mekaDocumentFileURL(d.file_path)?`<a class="admin-button" href="${escapeHTML(mekaDocumentFileURL(d.file_path))}" target="_blank" rel="noopener noreferrer">Ouvrir</a>`:''}
+        <button type="button" class="delete-engine-button" data-encoder-doc-unlink="${escapeHTML(d.id)}">Retirer l'association</button></article>`).join(''):emptyMessage('Aucun document associé à ce codeur.')}`;
+    document.getElementById('encoderDocumentLink').onclick=()=>showEncoderDocumentLinkForm(encoderId,encoder.engine_type_id,docs);
+    contentArea.querySelectorAll('[data-encoder-doc-unlink]').forEach(button=>button.onclick=async()=>{
+        const doc=docs.find(d=>Number(d.id)===Number(button.dataset.encoderDocUnlink));
+        if(!doc||!confirm(`Retirer l'association avec ${doc.title} ? Le document sera conservé.`))return;
+        button.disabled=true;
+        try{await adminRequest(`/admin/encoders/${encoderId}/documents/${doc.id}`,'DELETE');await showAdminEncoderDocuments(encoderId);}
+        catch(error){alert(error.message);button.disabled=false;}
+    });
+}
+async function showEncoderDocumentLinkForm(encoderId,engineTypeId,associated) {
+    const container=document.getElementById('encoderDocumentForm');if(!container)return;
+    container.textContent='Chargement des documents...';
+    try{
+        const response=await adminRequest(`/admin/documents?engine_type_id=${engineTypeId}`);
+        if(!response.success||!Array.isArray(response.documents))throw new Error('Liste documentaire invalide');
+        const linked=new Set(associated.map(d=>Number(d.id)));
+        const available=response.documents.filter(d=>!linked.has(Number(d.id)));
+        container.innerHTML=`<form id="encoderDocumentLinkForm" class="admin-function-form"><h3>Associer un document</h3>
+          ${available.length?`<label>Document <select name="document_id" required>${available.map(d=>`<option value="${escapeHTML(d.id)}">${escapeHTML(d.title)} (ID ${escapeHTML(d.id)})</option>`).join('')}</select></label>`:emptyMessage('Aucun document disponible à associer.')}
+          <button type="submit" class="admin-button" ${available.length?'':'disabled'}>Associer</button>
+          <button type="button" id="cancelEncoderDocLink">Annuler</button><p id="encoderDocStatus" role="status"></p></form>`;
+        document.getElementById('cancelEncoderDocLink').onclick=()=>container.innerHTML='';
+        document.getElementById('encoderDocumentLinkForm').onsubmit=async event=>{
+            event.preventDefault();const form=event.currentTarget,button=form.querySelector('[type="submit"]');button.disabled=true;
+            try{await adminRequest(`/admin/encoders/${encoderId}/documents`,'POST',{document_id:Number(form.elements.document_id.value)});await showAdminEncoderDocuments(encoderId);}
+            catch(error){document.getElementById('encoderDocStatus').textContent=error.message;button.disabled=false;}
+        };
+    }catch(error){container.textContent=error.message||'Documents indisponibles';}
+}
+
 async function renderRoute() {
     if (!contentArea) return;
 
@@ -4089,6 +4135,10 @@ async function renderRoute() {
         /* ADMINISTRATION */
 
         if (parts[0] === "admin") {
+            if(parts[1]==='encoders' && parts[3]==='documents' && parts.length===4){
+                const id=positiveId(parts[2]);if(!id)throw new Error('Codeur invalide');
+                await showAdminEncoderDocuments(id);return;
+            }
             if(parts[1]==='motors' && parts[3]==='documents' && parts.length===4){
                 const id=positiveId(parts[2]);if(!id)throw new Error('Moteur invalide');
                 await showAdminMotorDocuments(id);return;
