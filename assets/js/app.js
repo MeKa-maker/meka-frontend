@@ -1,6 +1,6 @@
 /* ============================================================
    MEKA RTG & STS
-   FRONTEND V1.15.0 - GESTION DES CODEURS
+   FRONTEND V1.17.0 - DOCUMENTS DES FONCTIONS PRINCIPALES
 
    Base : Frontend V1.7.8 fonctionnel
    Backend : Cloudflare Worker V1.7.9
@@ -1802,6 +1802,7 @@ async function showAdminFunctions(engineId) {
                                   ${type === "SUPPORT" ? `<a class="admin-button" href="#/admin/functions/${item.id}/support-equipments">Équipements support</a>` : ""}
                                   ${type === "PRIMARY" ? `<a class="admin-button" href="#/admin/functions/${item.id}/sensors">Capteurs de fonction</a>` : ""}
                                   ${type === "PRIMARY" ? `<a class="admin-button" href="#/admin/functions/${item.id}/limit-switches">Fins de course de fonction</a>` : ""}
+                                  ${type === "PRIMARY" ? `<a class="admin-button" href="#/admin/functions/${item.id}/documents">Documents</a>` : ""}
                                 <button
                                     type="button"
                                     class="admin-button"
@@ -3887,6 +3888,51 @@ async function showMekaDocumentLinkForm(equipmentId){
     }catch(e){container.textContent=e.message||'Liste indisponible';}
 }
 
+/* V1.17.0 - Documents des fonctions principales : GET, LINK, UNLINK. */
+async function showAdminFunctionDocuments(functionId) {
+    if (!await verifyAdminSession()) { location.hash='#/'; openAdminLogin(); return; }
+    const response=await adminRequest(`/admin/functions/${functionId}/documents`);
+    if (!response.success || !Array.isArray(response.documents) || !response.function) throw new Error('Réponse documentaire invalide');
+    const docs=response.documents, fn=response.function;
+    updateBreadcrumb([['Accueil','#/'],['Administration','#/admin'],['Fonctions',`#/admin/engines/${fn.engine_type_id}/functions`],['Documents']]);
+    contentArea.innerHTML=`<h1>Documents de la fonction : ${escapeHTML(fn.name)} (ID ${functionId})</h1>
+      <a class="admin-button" href="#/admin/engines/${fn.engine_type_id}/functions">Retour aux fonctions</a>
+      <button class="admin-button" type="button" id="functionDocumentLink">Associer un document existant</button>
+      <div id="functionDocumentForm"></div>
+      ${docs.length ? docs.map(d=>`<article class="component"><h3>${escapeHTML(d.title)} (ID ${escapeHTML(d.id)})</h3>
+      <p>${escapeHTML(d.description||'')} | ${escapeHTML(d.document_type||'OTHER')}</p>
+      ${mekaDocumentFileURL(d.file_path)?`<a class="admin-button" href="${escapeHTML(mekaDocumentFileURL(d.file_path))}" target="_blank" rel="noopener noreferrer">Ouvrir</a>`:''}
+      <button class="delete-engine-button" type="button" data-function-doc-unlink="${escapeHTML(d.id)}">Retirer l'association</button></article>`).join('') : emptyMessage('Aucun document associé à cette fonction.')}`;
+    document.getElementById('functionDocumentLink').onclick=()=>showFunctionDocumentLinkForm(functionId,fn.engine_type_id,docs);
+    contentArea.querySelectorAll('[data-function-doc-unlink]').forEach(button=>button.onclick=async()=>{
+        const doc=docs.find(d=>Number(d.id)===Number(button.dataset.functionDocUnlink));
+        if(!doc || !confirm(`Retirer l'association avec ${doc.title} ? Le document sera conservé.`)) return;
+        button.disabled=true;
+        try { await adminRequest(`/admin/functions/${functionId}/documents/${doc.id}`,'DELETE'); await showAdminFunctionDocuments(functionId); }
+        catch(error) { alert(error.message); button.disabled=false; }
+    });
+}
+async function showFunctionDocumentLinkForm(functionId,engineTypeId,associated) {
+    const container=document.getElementById('functionDocumentForm'); if(!container)return;
+    container.textContent='Chargement des documents...';
+    try {
+        const response=await adminRequest(`/admin/documents?engine_type_id=${engineTypeId}`);
+        if(!response.success || !Array.isArray(response.documents))throw new Error('Liste documentaire invalide');
+        const linked=new Set(associated.map(d=>Number(d.id)));
+        const available=response.documents.filter(d=>!linked.has(Number(d.id)));
+        container.innerHTML=`<form id="functionDocumentLinkForm" class="admin-function-form"><h3>Associer un document</h3>
+          ${available.length?`<label>Document <select name="document_id" required>${available.map(d=>`<option value="${escapeHTML(d.id)}">${escapeHTML(d.title)} (ID ${escapeHTML(d.id)})</option>`).join('')}</select></label>`:emptyMessage('Aucun document disponible à associer.')}
+          <button type="submit" class="admin-button" ${available.length?'':'disabled'}>Associer</button>
+          <button type="button" id="cancelFunctionDocLink">Annuler</button><p id="functionDocStatus" role="status"></p></form>`;
+        document.getElementById('cancelFunctionDocLink').onclick=()=>container.innerHTML='';
+        document.getElementById('functionDocumentLinkForm').onsubmit=async event=>{
+            event.preventDefault(); const form=event.currentTarget,button=form.querySelector('[type="submit"]');button.disabled=true;
+            try { await adminRequest(`/admin/functions/${functionId}/documents`,'POST',{document_id:Number(form.elements.document_id.value)});await showAdminFunctionDocuments(functionId); }
+            catch(error) { document.getElementById('functionDocStatus').textContent=error.message;button.disabled=false; }
+        };
+    } catch(error) { container.textContent=error.message||'Documents indisponibles'; }
+}
+
 async function renderRoute() {
     if (!contentArea) return;
 
@@ -3997,6 +4043,10 @@ async function renderRoute() {
         /* ADMINISTRATION */
 
         if (parts[0] === "admin") {
+            if(parts[1]==='functions' && parts[3]==='documents' && parts.length===4){
+                const id=positiveId(parts[2]);if(!id)throw new Error('Fonction invalide');
+                await showAdminFunctionDocuments(id);return;
+            }
             if(parts[1]==='support-equipments' && parts[3]==='documents' && parts.length===4){
                 const id=positiveId(parts[2]);if(!id)throw new Error('Equipement invalide');
                 await showAdminEquipmentDocuments(id);return;
