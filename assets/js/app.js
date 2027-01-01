@@ -1,6 +1,6 @@
 /* ============================================================
    MEKA RTG & STS
-   FRONTEND V1.19.0 - DOCUMENTS DES CODEURS
+   FRONTEND V1.20.0 - DOCUMENTS DES CAPTEURS MOTEURS
 
    Base : Frontend V1.7.8 fonctionnel
    Backend : Cloudflare Worker V1.7.9
@@ -3483,7 +3483,8 @@ async function showAdminMotorSensors(motorId) {
       ${sensors.length ? sensors.map(e => `<article class="component">
         <h3>${escapeHTML(e.name)} (ID ${escapeHTML(e.id)})</h3>
         <p>${escapeHTML(e.description || "")}</p>
-        <button type="button" class="admin-button" data-edit-sensor="${e.id}">Modifier</button>
+        <a class="admin-button" href="#/admin/motor-sensors/${e.id}/documents">Documents</a>
+          <button type="button" class="admin-button" data-edit-sensor="${e.id}">Modifier</button>
         <button type="button" class="delete-engine-button" data-delete-sensor="${e.id}">Supprimer</button>
       </article>`).join("") : `<p>Aucun capteur enregistré.</p>`}`;
     document.getElementById("addSensorBtn").addEventListener("click", () => showMotorSensorForm(motorId));
@@ -4025,6 +4026,51 @@ async function showEncoderDocumentLinkForm(encoderId,engineTypeId,associated) {
     }catch(error){container.textContent=error.message||'Documents indisponibles';}
 }
 
+/* V1.20.0 - Documents techniques des capteurs moteurs. */
+async function showAdminMotorSensorDocuments(sensorId) {
+    if(!await verifyAdminSession()){location.hash='#/';openAdminLogin();return;}
+    const response=await adminRequest(`/admin/motor-sensors/${sensorId}/documents`);
+    if(!response.success||!Array.isArray(response.documents)||!response.sensor)throw new Error('Réponse documentaire invalide');
+    const sensor=response.sensor,docs=response.documents;
+    updateBreadcrumb([['Accueil','#/'],['Administration','#/admin'],['Capteurs moteurs',`#/admin/motors/${sensor.motor_id}/motor-sensors`],['Documents']]);
+    contentArea.innerHTML=`<h1>Documents du capteur moteur : ${escapeHTML(sensor.name)} (ID ${sensorId})</h1>
+      <a class="admin-button" href="#/admin/motors/${sensor.motor_id}/motor-sensors">Retour aux capteurs moteurs</a>
+      <button type="button" class="admin-button" id="motorSensorDocumentLink">Associer un document existant</button>
+      <div id="motorSensorDocumentForm"></div>
+      ${docs.length?docs.map(d=>`<article class="component"><h3>${escapeHTML(d.title)} (ID ${escapeHTML(d.id)})</h3>
+        <p>${escapeHTML(d.description||'')} | ${escapeHTML(d.document_type||'OTHER')}</p>
+        ${mekaDocumentFileURL(d.file_path)?`<a class="admin-button" href="${escapeHTML(mekaDocumentFileURL(d.file_path))}" target="_blank" rel="noopener noreferrer">Ouvrir</a>`:''}
+        <button type="button" class="delete-engine-button" data-motor-sensor-doc-unlink="${escapeHTML(d.id)}">Retirer l'association</button></article>`).join(''):emptyMessage('Aucun document associé à ce capteur moteur.')}`;
+    document.getElementById('motorSensorDocumentLink').onclick=()=>showMotorSensorDocumentLinkForm(sensorId,sensor.engine_type_id,docs);
+    contentArea.querySelectorAll('[data-motor-sensor-doc-unlink]').forEach(button=>button.onclick=async()=>{
+        const doc=docs.find(d=>Number(d.id)===Number(button.dataset.motorSensorDocUnlink));
+        if(!doc||!confirm(`Retirer l'association avec ${doc.title} ? Le document sera conservé.`))return;
+        button.disabled=true;
+        try{await adminRequest(`/admin/motor-sensors/${sensorId}/documents/${doc.id}`,'DELETE');await showAdminMotorSensorDocuments(sensorId);}
+        catch(error){alert(error.message);button.disabled=false;}
+    });
+}
+async function showMotorSensorDocumentLinkForm(sensorId,engineTypeId,associated) {
+    const container=document.getElementById('motorSensorDocumentForm');if(!container)return;
+    container.textContent='Chargement des documents...';
+    try{
+        const response=await adminRequest(`/admin/documents?engine_type_id=${engineTypeId}`);
+        if(!response.success||!Array.isArray(response.documents))throw new Error('Liste documentaire invalide');
+        const linked=new Set(associated.map(d=>Number(d.id)));
+        const available=response.documents.filter(d=>!linked.has(Number(d.id)));
+        container.innerHTML=`<form id="motorSensorDocumentLinkForm" class="admin-function-form"><h3>Associer un document</h3>
+          ${available.length?`<label>Document <select name="document_id" required>${available.map(d=>`<option value="${escapeHTML(d.id)}">${escapeHTML(d.title)} (ID ${escapeHTML(d.id)})</option>`).join('')}</select></label>`:emptyMessage('Aucun document disponible à associer.')}
+          <button type="submit" class="admin-button" ${available.length?'':'disabled'}>Associer</button>
+          <button type="button" id="cancelMotorSensorDocLink">Annuler</button><p id="motorSensorDocStatus" role="status"></p></form>`;
+        document.getElementById('cancelMotorSensorDocLink').onclick=()=>container.innerHTML='';
+        document.getElementById('motorSensorDocumentLinkForm').onsubmit=async event=>{
+            event.preventDefault();const form=event.currentTarget,button=form.querySelector('[type="submit"]');button.disabled=true;
+            try{await adminRequest(`/admin/motor-sensors/${sensorId}/documents`,'POST',{document_id:Number(form.elements.document_id.value)});await showAdminMotorSensorDocuments(sensorId);}
+            catch(error){document.getElementById('motorSensorDocStatus').textContent=error.message;button.disabled=false;}
+        };
+    }catch(error){container.textContent=error.message||'Documents indisponibles';}
+}
+
 async function renderRoute() {
     if (!contentArea) return;
 
@@ -4135,6 +4181,10 @@ async function renderRoute() {
         /* ADMINISTRATION */
 
         if (parts[0] === "admin") {
+            if(parts[1]==='motor-sensors' && parts[3]==='documents' && parts.length===4){
+                const id=positiveId(parts[2]);if(!id)throw new Error('Capteur moteur invalide');
+                await showAdminMotorSensorDocuments(id);return;
+            }
             if(parts[1]==='encoders' && parts[3]==='documents' && parts.length===4){
                 const id=positiveId(parts[2]);if(!id)throw new Error('Codeur invalide');
                 await showAdminEncoderDocuments(id);return;
