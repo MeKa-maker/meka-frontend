@@ -4079,16 +4079,16 @@ async function showAdminMotorLimitSwitchDocuments(limitSwitchId) {
     if(!response.success||!Array.isArray(response.documents)||!response.limit_switch)throw new Error('Réponse documentaire invalide');
     const limitSwitch=response.limit_switch,docs=response.documents;
     updateBreadcrumb([['Accueil','#/'],['Administration','#/admin'],['Fins de course moteurs',`#/admin/motors/${limitSwitch.motor_id}/motor-limit-switches`],['Documents']]);
-    contentArea.innerHTML=`<h1>Documents du fin de course moteur : ${escapeHTML(limitSwitch.name)} (ID ${limitSwitchId})</h1>
-      <a class="admin-button" href="#/admin/motors/${limitSwitch.motor_id}/motor-limit-switches">Retour aux capteurs moteurs</a>
+    contentArea.innerHTML=`<h1>Documents de la fin de course moteur : ${escapeHTML(limitSwitch.name)} (ID ${limitSwitchId})</h1>
+      <a class="admin-button" href="#/admin/motors/${limitSwitch.motor_id}/motor-limit-switches">Retour aux fins de course moteurs</a>
       <button type="button" class="admin-button" id="motorLimitSwitchDocumentLink">Associer un document existant</button>
       <div id="motorLimitSwitchDocumentForm"></div>
       ${docs.length?docs.map(d=>`<article class="component"><h3>${escapeHTML(d.title)} (ID ${escapeHTML(d.id)})</h3>
         <p>${escapeHTML(d.description||'')} | ${escapeHTML(d.document_type||'OTHER')}</p>
         ${mekaDocumentFileURL(d.file_path)?`<a class="admin-button" href="${escapeHTML(mekaDocumentFileURL(d.file_path))}" target="_blank" rel="noopener noreferrer">Ouvrir</a>`:''}
-        <button type="button" class="delete-engine-button" data-motor-sensor-doc-unlink="${escapeHTML(d.id)}">Retirer l'association</button></article>`).join(''):emptyMessage('Aucun document associé à ce fin de course moteur.')}`;
+        <button type="button" class="delete-engine-button" data-motor-limit-switch-doc-unlink="${escapeHTML(d.id)}">Retirer l'association</button></article>`).join(''):emptyMessage('Aucun document associé à ce fin de course moteur.')}`;
     document.getElementById('motorLimitSwitchDocumentLink').onclick=()=>showMotorLimitSwitchDocumentLinkForm(limitSwitchId,limitSwitch.engine_type_id,docs);
-    contentArea.querySelectorAll('[data-motor-sensor-doc-unlink]').forEach(button=>button.onclick=async()=>{
+    contentArea.querySelectorAll('[data-motor-limit-switch-doc-unlink]').forEach(button=>button.onclick=async()=>{
         const doc=docs.find(d=>Number(d.id)===Number(button.dataset.motorLimitSwitchDocUnlink));
         if(!doc||!confirm(`Retirer l'association avec ${doc.title} ? Le document sera conservé.`))return;
         button.disabled=true;
