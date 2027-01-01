@@ -1,6 +1,6 @@
 /* ============================================================
    MEKA RTG & STS
-   FRONTEND V1.22.0 - DOCUMENTS DES COMPARTIMENTS MOTEURS
+   FRONTEND V1.23.0 - PHOTOS ET OUTILLAGES DES COMPARTIMENTS
 
    Base : Frontend V1.7.8 fonctionnel
    Backend : Cloudflare Worker V1.7.9
@@ -3594,7 +3594,8 @@ async function showAdminMotorCompartments(motorId) {
       ${compartments.length ? compartments.map(e => `<article class="component">
         <h3>${escapeHTML(e.name)} (ID ${escapeHTML(e.id)})</h3>
         <p>${escapeHTML(e.description || "")}</p>
-        <a class="admin-button" href="#/admin/motor-compartments/${e.id}/documents">Documents</a>
+        <a class="admin-button" href="#/admin/motor-compartments/${e.id}/photos">Photos</a>
+          <a class="admin-button" href="#/admin/motor-compartments/${e.id}/tools">Outillages</a>
           <button type="button" class="admin-button" data-edit-compartment="${e.id}">Modifier</button>
         <button type="button" class="delete-engine-button" data-delete-compartment="${e.id}">Supprimer</button>
       </article>`).join("") : `<p>Aucun compartiment enregistré.</p>`}`;
@@ -4119,51 +4120,56 @@ async function showMotorLimitSwitchDocumentLinkForm(limitSwitchId,engineTypeId,a
 }
 
 
-/* V1.22.0 - Documents techniques des compartiments moteurs. */
-async function showAdminMotorCompartmentDocuments(compartmentId) {
+/* V1.23.0 - Administration des photos et outillages des compartiments. */
+const MEKA_PHOTO_TYPES=['NAMEPLATE','GENERAL','DETAIL','DISASSEMBLY','ADJUSTMENT','TRAINING'];
+const MEKA_PHOTO_LABELS=['Plaque signalétique','Vue générale','Détail','Démontage','Réglage','Formation'];
+async function showAdminCompartmentAssets(compartmentId,kind) {
     if(!await verifyAdminSession()){location.hash='#/';openAdminLogin();return;}
-    const response=await adminRequest(`/admin/motor-compartments/${compartmentId}/documents`);
-    if(!response.success||!Array.isArray(response.documents)||!response.compartment)throw new Error('Réponse documentaire invalide');
-    const compartment=response.compartment,docs=response.documents;
-    updateBreadcrumb([['Accueil','#/'],['Administration','#/admin'],['Compartiments moteurs',`#/admin/motors/${compartment.motor_id}/motor-compartments`],['Documents']]);
-    contentArea.innerHTML=`<h1>Documents de la compartiment moteur : ${escapeHTML(compartment.name)} (ID ${compartmentId})</h1>
-      <a class="admin-button" href="#/admin/motors/${compartment.motor_id}/motor-compartments">Retour aux fins de course moteurs</a>
-      <button type="button" class="admin-button" id="motorCompartmentDocumentLink">Associer un document existant</button>
-      <div id="motorCompartmentDocumentForm"></div>
-      ${docs.length?docs.map(d=>`<article class="component"><h3>${escapeHTML(d.title)} (ID ${escapeHTML(d.id)})</h3>
-        <p>${escapeHTML(d.description||'')} | ${escapeHTML(d.document_type||'OTHER')}</p>
-        ${mekaDocumentFileURL(d.file_path)?`<a class="admin-button" href="${escapeHTML(mekaDocumentFileURL(d.file_path))}" target="_blank" rel="noopener noreferrer">Ouvrir</a>`:''}
-        <button type="button" class="delete-engine-button" data-motor-compartment-doc-unlink="${escapeHTML(d.id)}">Retirer l'association</button></article>`).join(''):emptyMessage('Aucun document associé à ce compartiment moteur.')}`;
-    document.getElementById('motorCompartmentDocumentLink').onclick=()=>showMotorCompartmentDocumentLinkForm(compartmentId,compartment.engine_type_id,docs);
-    contentArea.querySelectorAll('[data-motor-compartment-doc-unlink]').forEach(button=>button.onclick=async()=>{
-        const doc=docs.find(d=>Number(d.id)===Number(button.dataset.motorCompartmentDocUnlink));
-        if(!doc||!confirm(`Retirer l'association avec ${doc.title} ? Le document sera conservé.`))return;
+    const response=await adminRequest(`/admin/motor-compartments/${compartmentId}/${kind}`);
+    if(!response.success||!response.compartment||!Array.isArray(response[kind]))throw new Error('Liste indisponible');
+    const compartment=response.compartment,items=response[kind],photos=kind==='photos';
+    updateBreadcrumb([['Accueil','#/'],['Administration','#/admin'],['Compartiments',`#/admin/motors/${compartment.motor_id}/compartments`],[photos?'Photos':'Outillages']]);
+    contentArea.innerHTML=`<h1>${photos?'Photos':'Outillages'} : ${escapeHTML(compartment.name)}</h1>
+      <a class="admin-button" href="#/admin/motors/${compartment.motor_id}/compartments">Retour aux compartiments</a>
+      <button type="button" class="admin-button" id="addCompartmentAsset">${photos?'Ajouter une photo':'Ajouter un outillage'}</button>
+      <div id="compartmentAssetFormContainer"></div>
+      ${items.length?items.map(item=>`<article class="component"><h3>${escapeHTML(photos?(item.title||'Photo'):item.name)} (ID ${escapeHTML(item.id)})</h3>
+      <p>${escapeHTML(item.description||'')}</p><p>${escapeHTML(photos?item.photo_type:item.tool_type)}</p>
+      ${photos?`<img src="${escapeHTML(item.file_path)}" alt="${escapeHTML(item.title||'Photo')}" loading="lazy" style="max-width:240px;max-height:180px;object-fit:contain">`:''}
+      <button type="button" class="admin-button" data-asset-edit="${item.id}">Modifier</button>
+      <button type="button" class="delete-engine-button" data-asset-delete="${item.id}">Supprimer</button></article>`).join(''):emptyMessage(photos?'Aucune photo associée à ce compartiment.':'Aucun outillage associé à ce compartiment.')}`;
+    document.getElementById('addCompartmentAsset').onclick=()=>showCompartmentAssetForm(compartmentId,kind);
+    contentArea.querySelectorAll('[data-asset-edit]').forEach(button=>button.onclick=()=>{
+        const item=items.find(x=>Number(x.id)===Number(button.dataset.assetEdit));
+        if(item)showCompartmentAssetForm(compartmentId,kind,item);
+    });
+    contentArea.querySelectorAll('[data-asset-delete]').forEach(button=>button.onclick=async()=>{
+        const item=items.find(x=>Number(x.id)===Number(button.dataset.assetDelete));
+        if(!item||!confirm(`Supprimer ${photos?'la référence photo':'l’outillage'} ${item.title||item.name||item.id} ?`))return;
         button.disabled=true;
-        try{await adminRequest(`/admin/motor-compartments/${compartmentId}/documents/${doc.id}`,'DELETE');await showAdminMotorCompartmentDocuments(compartmentId);}
+        try{await adminRequest(`/admin/motor-compartments/${compartmentId}/${kind}/${item.id}`,'DELETE');await showAdminCompartmentAssets(compartmentId,kind);}
         catch(error){alert(error.message);button.disabled=false;}
     });
 }
-async function showMotorCompartmentDocumentLinkForm(compartmentId,engineTypeId,associated) {
-    const container=document.getElementById('motorCompartmentDocumentForm');if(!container)return;
-    container.textContent='Chargement des documents...';
-    try{
-        const response=await adminRequest(`/admin/documents?engine_type_id=${engineTypeId}`);
-        if(!response.success||!Array.isArray(response.documents))throw new Error('Liste documentaire invalide');
-        const linked=new Set(associated.map(d=>Number(d.id)));
-        const available=response.documents.filter(d=>!linked.has(Number(d.id)));
-        container.innerHTML=`<form id="motorCompartmentDocumentLinkForm" class="admin-function-form"><h3>Associer un document</h3>
-          ${available.length?`<label>Document <select name="document_id" required>${available.map(d=>`<option value="${escapeHTML(d.id)}">${escapeHTML(d.title)} (ID ${escapeHTML(d.id)})</option>`).join('')}</select></label>`:emptyMessage('Aucun document disponible à associer.')}
-          <button type="submit" class="admin-button" ${available.length?'':'disabled'}>Associer</button>
-          <button type="button" id="cancelMotorCompartmentDocLink">Annuler</button><p id="motorCompartmentDocStatus" role="status"></p></form>`;
-        document.getElementById('cancelMotorCompartmentDocLink').onclick=()=>container.innerHTML='';
-        document.getElementById('motorCompartmentDocumentLinkForm').onsubmit=async event=>{
-            event.preventDefault();const form=event.currentTarget,button=form.querySelector('[type="submit"]');button.disabled=true;
-            try{await adminRequest(`/admin/motor-compartments/${compartmentId}/documents`,'POST',{document_id:Number(form.elements.document_id.value)});await showAdminMotorCompartmentDocuments(compartmentId);}
-            catch(error){document.getElementById('motorCompartmentDocStatus').textContent=error.message;button.disabled=false;}
-        };
-    }catch(error){container.textContent=error.message||'Documents indisponibles';}
+function showCompartmentAssetForm(compartmentId,kind,existing=null) {
+    const photos=kind==='photos',container=document.getElementById('compartmentAssetFormContainer');if(!container)return;
+    const types=photos?MEKA_PHOTO_TYPES:['DISASSEMBLY','ADJUSTMENT'];
+    const labels=photos?MEKA_PHOTO_LABELS:['Démontage','Réglage'];
+    const typeName=photos?'photo_type':'tool_type';
+    container.innerHTML=`<form id="compartmentAssetForm" class="admin-function-form"><h3>${existing?'Modifier':'Ajouter'} ${photos?'une photo':'un outillage'}</h3>
+      <label>${photos?'Titre':'Nom'} <input name="${photos?'title':'name'}" ${photos?'':'required'} maxlength="200" value="${escapeHTML(photos?(existing?.title||''):(existing?.name||''))}"></label>
+      <label>Type <select name="${typeName}">${types.map((type,i)=>`<option value="${type}" ${existing?.[typeName]===type?'selected':''}>${labels[i]}</option>`).join('')}</select></label>
+      ${photos?`<label>Chemin de l'image sur Cloudflare Pages (.jpg, .png, .webp) <input name="file_path" required maxlength="2000" placeholder="/photos/rtg/frein.jpg" value="${escapeHTML(existing?.file_path||'')}"></label>`:''}
+      <label>Description <textarea name="description" maxlength="5000">${escapeHTML(existing?.description||'')}</textarea></label>
+      <button type="submit" class="admin-button">Enregistrer</button><button type="button" id="cancelCompartmentAsset">Annuler</button><p id="compartmentAssetStatus" role="status"></p></form>`;
+    document.getElementById('cancelCompartmentAsset').onclick=()=>container.innerHTML='';
+    document.getElementById('compartmentAssetForm').onsubmit=async event=>{
+        event.preventDefault();const form=event.currentTarget,button=form.querySelector('[type="submit"]');button.disabled=true;
+        const body=Object.fromEntries(new FormData(form));
+        try{await adminRequest(`/admin/motor-compartments/${compartmentId}/${kind}${existing?'/'+existing.id:''}`,existing?'PUT':'POST',body);await showAdminCompartmentAssets(compartmentId,kind);}
+        catch(error){document.getElementById('compartmentAssetStatus').textContent=error.message;button.disabled=false;}
+    };
 }
-
 
 async function renderRoute() {
     if (!contentArea) return;
@@ -4275,9 +4281,9 @@ async function renderRoute() {
         /* ADMINISTRATION */
 
         if (parts[0] === "admin") {
-            if(parts[1]==='motor-compartments' && parts[3]==='documents' && parts.length===4){
-                const id=positiveId(parts[2]);if(!id)throw new Error('Compartiment moteur invalide');
-                await showAdminMotorCompartmentDocuments(id);return;
+            if(parts[1]==='motor-compartments' && ['photos','tools'].includes(parts[3]) && parts.length===4){
+                const id=positiveId(parts[2]);if(!id)throw new Error('Compartiment invalide');
+                await showAdminCompartmentAssets(id,parts[3]);return;
             }
             if(parts[1]==='motor-limit-switches' && parts[3]==='documents' && parts.length===4){
                 const id=positiveId(parts[2]);if(!id)throw new Error('Fin de course moteur invalide');
